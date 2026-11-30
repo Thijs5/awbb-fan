@@ -1,6 +1,6 @@
 // Downloads every active AWBB club logo, resizes it to a 96px WebP and writes
 // public/logos/<clubId>.webp plus public/logos/manifest.json. These are served as
-// static assets (free, not counted as worker requests) and precached by the
+// static assets (served by Apache, never hitting awbb.be) and precached by the
 // service worker.
 //
 // Usage: npm run logos            (live data from awbb.be)

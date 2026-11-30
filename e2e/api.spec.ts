@@ -1,7 +1,7 @@
 import { CLUB, TEAM, expect, test } from "./helpers";
 
-// Worker endpoints (run once, on the desktop project).
-test.describe("worker", () => {
+// Backend endpoints (run once, on the desktop project).
+test.describe("api", () => {
   test.beforeEach(({}, info) => test.skip(info.project.name !== "desktop", "runs once"));
 
   test("club API never leaks private upstream fields", async ({ request }) => {
@@ -41,10 +41,46 @@ test.describe("worker", () => {
     for (const s of summaries) expect(s).toContain("CRBB The Runners B");
   });
 
+  test("team API", async ({ request }) => {
+    const res = await request.get(`/api/teams/${TEAM}`);
+    const body = await res.text();
+    expect(body.toLowerCase()).not.toContain("pin");
+    const data = JSON.parse(body);
+    expect(data.team.name).toBe("CRBB The Runners B");
+    expect(data.series[0].name).toBe("P3 Dames A");
+    expect(data.games[0].venue.street).toBeTruthy();
+  });
+
+  test("competition calendar feed has rich notes", async ({ request }) => {
+    const raw = await (await request.get(`/ics/series/6291.ics`)).text();
+    const ics = raw.replace(/\r\n /g, "");
+    expect(ics).toContain("X-WR-CALNAME:Matchs – P3 Dames A (Bxl-BW)");
+    const event = ics.split("BEGIN:VEVENT").find((e) => e.includes("UID:game-470352@"))!;
+    const notes = event.match(/\r\nDESCRIPTION:(.*)\r\n/)![1].replace(/\\n/g, "\n").replace(/\\([,;])/g, "$1");
+    expect(notes).toContain("P3 Dames A · Champ. Provincial Seniors BBW · Bxl-BW");
+    expect(notes).toContain("Statut: À jouer");
+    expect(notes).toMatch(/Rencontre précédente \(07\/11\/2026\): RBC Éclair B 57–44 RBC Auderghem/);
+    expect(notes).toMatch(/Domicile: RBC Auderghem · #\d+, \d+ pts/);
+    expect(notes).toContain("Tenue: 🟣 Mauve");
+    expect(notes).toContain("Salle: Centre Sportif d'Auderghem, Chaussée de Wavre 1690, 1160 Auderghem");
+    expect(notes).toMatch(/Itinéraire: https:\/\/www\.google\.com\/maps/);
+    expect(notes).toMatch(/Détails du match: http.+\/match\/6291\/470352/);
+    expect(event).toContain("GEO:50.8160797;4.4298844");
+    for (const line of raw.split("\r\n")) expect(Buffer.byteLength(line)).toBeLessThanOrEqual(75);
+  });
+
+  test("feeds are translated", async ({ request }) => {
+    const en = (await (await request.get(`/ics/series/6291.ics?lang=en`)).text()).replace(/\r\n /g, "");
+    expect(en).toContain("X-WR-CALNAME:Games – P3 Dames A (Bxl-BW)");
+    expect(en).toContain("Status: To be played");
+    expect(en).toContain("Kit: 🟣 Mauve");
+  });
+
   test("unknown ids and bad paths", async ({ request }) => {
     expect((await request.get("/api/clubs/99999999")).status()).toBe(404);
     expect((await request.get("/api/nope")).status()).toBe(404);
     expect((await request.get("/ics/club/abc.ics")).status()).toBe(404);
+    expect((await request.get("/api/teams/99999999")).status()).toBe(404);
     expect((await request.get("/img/elsewhere/x.png")).status()).toBe(404);
     expect((await request.get("/img/uploads/x.txt")).status()).toBe(404);
   });
@@ -71,3 +107,42 @@ test.describe("service worker", () => {
       .toBeGreaterThan(50);
   });
 });
+
+test.describe("upstream calls to awbb.be", () => {
+  test.beforeEach(({}, info) => test.skip(info.project.name !== "desktop", "runs once"));
+
+  const stats = async (request: import("@playwright/test").APIRequestContext) =>
+    (await (await request.get(`${process.env.FIXTURE_URL}/__stats`)).json()) as Record<string, number>;
+
+  test("repeated requests are served from the cache", async ({ request }) => {
+    test.skip(!process.env.FIXTURE_URL, "needs the fixture server");
+    const key = "game/byMyLeague?serie_id=6291";
+    await request.get("/api/series/6291"); // warm (may already be cached by other tests)
+    const before = await stats(request);
+    for (let i = 0; i < 5; i++) {
+      expect((await request.get("/api/series/6291")).ok()).toBeTruthy();
+      expect((await request.get("/ics/series/6291.ics?lang=nl")).ok()).toBeTruthy();
+    }
+    const after = await stats(request);
+    expect(after[key]).toBe(before[key]);
+    expect(after["ranking/byMyLeague?serie_id=6291"]).toBe(before["ranking/byMyLeague?serie_id=6291"]);
+  });
+
+  test("unknown clubs never reach awbb.be", async ({ request }) => {
+    test.skip(!process.env.FIXTURE_URL, "needs the fixture server");
+    await request.get("/api/clubs"); // club list cached
+    const ids = [1, 2, 3, 99999998];
+    for (const id of ids) expect((await request.get(`/api/clubs/${id}`)).status()).toBe(404);
+    // (other tests run in parallel, so only look at calls for these ids)
+    const keys = Object.keys(await stats(request));
+    for (const id of ids) expect(keys.filter((k) => k.includes(`club_id=${id}&`))).toEqual([]);
+  });
+
+  test("the series list is fetched once per season", async ({ request }) => {
+    test.skip(!process.env.FIXTURE_URL, "needs the fixture server");
+    const s = await stats(request);
+    expect(s["serie/byMyLeague?season_id=75"] ?? 0).toBeLessThanOrEqual(1);
+    expect(s["/competitions-awbb/"] ?? 0).toBeLessThanOrEqual(1); // nonce page
+  });
+});
+

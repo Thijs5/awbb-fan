@@ -6,8 +6,9 @@ import { getParam, setParam, setTitle } from "../router";
 import { favourite, setFavourite, t } from "../store";
 import { awaitData, calendarCard, chips, gameList, icons, logo, segmented } from "../templates";
 import { AppElement } from "./base";
+import { copyLink } from "./copy";
 
-type View = "upcoming" | "results";
+type View = "upcoming" | "results" | "teams";
 const PAGE = 30;
 
 export class ClubPage extends AppElement {
@@ -30,11 +31,15 @@ export class ClubPage extends AppElement {
 
   private teams(detail: ClubDetail) {
     const { club, games } = detail;
-    const map = new Map<number, { id: number; label: string; full: string }>();
+    const map = new Map<number, { id: number; label: string; full: string; series: Map<number, { name: string; games: number }> }>();
     for (const g of games) {
       for (const s of [g.home, g.away]) {
-        if (s.clubId !== club.id || map.has(s.teamId)) continue;
-        map.set(s.teamId, { id: s.teamId, label: teamLabel(s.teamFull || s.team, club.name), full: s.team });
+        if (s.clubId !== club.id) continue;
+        const entry = map.get(s.teamId) ?? { id: s.teamId, label: teamLabel(s.teamFull || s.team, club.name), full: s.team, series: new Map() };
+        const inSeries = entry.series.get(g.seriesId) ?? { name: g.series, games: 0 };
+        inSeries.games++;
+        entry.series.set(g.seriesId, inSeries);
+        map.set(s.teamId, entry);
       }
     }
     return [...map.values()].sort((a, b) => a.label.localeCompare(b.label, "fr", { numeric: true }));
@@ -52,8 +57,10 @@ export class ClubPage extends AppElement {
     const results = filtered.filter(isResult);
     const upcoming = filtered.filter((g) => !isResult(g));
     const viewParam = getParam("view");
-    const view: View = viewParam === "results" || viewParam === "upcoming" ? viewParam : upcoming.length ? "upcoming" : "results";
+    const view: View =
+      viewParam === "results" || viewParam === "upcoming" || viewParam === "teams" ? viewParam : upcoming.length ? "upcoming" : "results";
     const isFav = favourite.get() === club.id;
+    const focus = { clubId: club.id };
     const more = () => (this.limit += PAGE);
 
     return html`
@@ -72,7 +79,7 @@ export class ClubPage extends AppElement {
           : html`<button class="button" @click=${() => setFavourite(club.id)} data-testid="set-favourite">${icons.star()} ${t("setFavourite")}</button>`}
       </div>
 
-      ${teams.length > 1
+      ${teams.length > 1 && view !== "teams"
         ? chips<number>(t("team"), team?.id ?? null, [{ value: null, label: t("allTeams") }, ...teams.map((x) => ({ value: x.id, label: x.label }))], (v) => {
             this.limit = PAGE;
             setParam("team", v === null ? null : String(v));
@@ -85,6 +92,7 @@ export class ClubPage extends AppElement {
         [
           { value: "upcoming", label: t("upcoming"), count: upcoming.length },
           { value: "results", label: t("results"), count: results.length },
+          { value: "teams", label: t("teams"), count: teams.length },
         ],
         (v) => {
           this.limit = PAGE;
@@ -93,20 +101,45 @@ export class ClubPage extends AppElement {
       )}
 
       ${view === "upcoming"
-        ? gameList({ games: upcoming, clubId: club.id, order: "asc", empty: t("noUpcoming"), limit: this.limit, onMore: more })
-        : gameList({ games: results, clubId: club.id, order: "desc", empty: t("noResults"), limit: this.limit, onMore: more })}
+        ? gameList({ games: upcoming, focus, pool: games, order: "asc", empty: t("noUpcoming"), limit: this.limit, onMore: more })
+        : nothing}
+      ${view === "results"
+        ? gameList({ games: results, focus, pool: games, order: "desc", empty: t("noResults"), limit: this.limit, onMore: more })
+        : nothing}
+      ${view === "teams"
+        ? html`<ul class="list" data-testid="team-list">
+            ${teams.map(
+              (x) => html`<li>
+                <a href="/team/${x.id}" class="row row-compact" data-testid="team-row">
+                  <span class="row-text">
+                    <span class="row-title">${x.label} <span class="row-title-quiet">· ${x.full}</span></span>
+                    <span class="row-sub"
+                      >${[...x.series.values()]
+                        .sort((a, b) => b.games - a.games) // league first, friendlies last
+                        .map((s) => s.name)
+                        .join(" · ")}</span
+                    >
+                  </span>
+                  ${icons.chevron()}
+                </a>
+              </li>`,
+            )}
+          </ul>`
+        : nothing}
 
-      ${calendarCard(team ? `/ics/team/${team.id}.ics` : `/ics/club/${club.id}.ics`, team ? team.full : null, this.copied, (url) => this.copy(url))}
+      ${calendarCard(
+        team ? `/ics/team/${team.id}.ics` : `/ics/club/${club.id}.ics`,
+        team ? t("calendarTextTeam", { team: team.full }) : null,
+        this.copied,
+        (url) => this.copy(url),
+      )}
     `;
   }
 
   private async copy(url: string) {
-    try {
-      await navigator.clipboard.writeText(url);
+    if (await copyLink(url)) {
       this.copied = true;
       setTimeout(() => (this.copied = false), 2500);
-    } catch {
-      window.prompt(t("copyLink"), url);
     }
   }
 }

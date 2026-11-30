@@ -18,35 +18,48 @@ Guidance for coding agents (and humans) working on awbb-fan.
   After running them, critically review the screenshots and fix what you find.
   Repeat until the visual check passes.
 - **Never expose private upstream data.** AWBB responses contain score-entry
-  PINs, bank details, phone numbers and e-mail addresses. The worker maps
-  upstream data to the slim types in `shared/types.ts`; never pass raw objects
-  through. `e2e/api.spec.ts` checks this.
+  PINs, bank details, phone numbers and e-mail addresses. The backend maps
+  upstream data to the slim types in `shared/types.ts` (`server/src/Awbb/Mapper.php`);
+  never pass raw objects through. Tests check this.
+- **Be careful with calls to awbb.be.** Everything goes through the SQLite cache
+  (`server/src/Infrastructure/Cache.php`, ADR 0002): pick a TTL that matches how
+  often the data changes, never call upstream for ids we can validate locally,
+  and keep the e2e "upstream calls" tests green.
+- **Architecture: vertical slices, SOLID, YAGNI** (ADR 0003). Organise code by
+  feature (`server/src/Features/<Feature>/`, one page element per page in
+  `src/elements/`); slices never use other slices; share code only once a
+  second slice needs it; no framework, DI container or speculative abstractions.
 - Record architectural decisions as ADRs in `docs/adr/`.
 
 ## Commands
 
+Everything runs in Docker; Node is only needed on the host for the editor/typecheck.
+
 ```sh
-npm run dev          # Vite + worker (workerd) with live AWBB data
-npm run typecheck    # app + worker
-npm test             # unit tests (vitest)
-npm run test:e2e     # Playwright, against fixtures, writes screenshots
-npm run logos        # rebuild public/logos from live AWBB data
-npm run fixtures:record   # re-record e2e fixtures from live data (sanitised)
-npm run deploy       # build + wrangler deploy
+docker compose up          # dev: http://localhost:5173 (hot reload) → PHP backend on :8080 (live AWBB data)
+npm run typecheck          # TypeScript (app + tests)
+npm test                   # frontend unit tests (vitest) + PHP unit tests (in Docker)
+npm run test:e2e           # Docker: fake awbb.be + production image + Playwright; writes e2e/screenshots/
+npm run logos              # rebuild public/logos from live AWBB data
+npm run fixtures:record    # re-record e2e fixtures from live data (sanitised)
+docker build -t awbb-fan . # production image
 ```
 
 ## Architecture
 
-- `worker/` — Cloudflare Worker: `/api/*` JSON, `/ics/*` calendar feeds,
-  `/img/*` logo fallback proxy; everything else is static assets (SPA).
-  - `awbb.ts` talks to `www.awbb.be/wp-json/bpleagues/v1/proxy` with the
-    public `X-WP-Nonce` scraped from a page; results are cached in the Cache
-    API. Bump `CACHE_VERSION` when the mapping of cached data changes.
-  - `ics.ts` builds RFC 5545 feeds (Europe/Brussels, folded lines).
-- `src/` — Lit custom elements rendered in the light DOM (see ADR 0001), one
-  global stylesheet `styles.css`, tiny stores in `store.ts`, router in
-  `router.ts`, translations FR/NL/EN in `i18n.ts`.
-- `public/logos/` — prebuilt 96px WebP club logos + `manifest.json`, rebuilt
-  weekly by CI. `public/sw.js` precaches them in the background.
-- `e2e/` — Playwright specs; the worker runs with `CLOUDFLARE_ENV=e2e`, which
-  points it at `scripts/fixture-server.mjs` serving `fixtures/`.
+See ADRs 0001 (Lit), 0002 (PHP + SQLite, Docker), 0003 (vertical slices, SOLID, YAGNI).
+
+- `server/` — plain PHP 8.4, no Composer. `app.php` is the composition root
+  (routes → slices). `src/Features/<Feature>/` holds one handler per endpoint;
+  `src/Awbb/` is the shared kernel (cached AWBB queries + mapping);
+  `src/Infrastructure/` has the SQLite cache, the awbb.be client (nonce,
+  per-minute budget, call log), clock and config. Tests: `server/tests/run.php`.
+- `public/` — static files copied into the build; `.htaccess` routes `/api`,
+  `/ics`, `/img` to `app.php` and everything else to the SPA.
+- `src/` — Lit custom elements in the light DOM, one per page
+  (`src/elements/*-page.ts`), shared templates in `templates.ts`, one global
+  stylesheet, FR/NL/EN in `i18n.ts`.
+- `public/logos/` — prebuilt 96 px WebP club logos + `manifest.json`, rebuilt
+  weekly by CI; `public/sw.js` precaches them.
+- `e2e/` — Playwright specs; `compose.test.yaml` runs them against the real
+  image with `scripts/fixture-server.mjs` (serving `fixtures/`) as awbb.be.

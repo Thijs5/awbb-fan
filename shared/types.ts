@@ -1,6 +1,6 @@
-// Public shapes served by the worker under /api. Only fields that are safe and
+// Public shapes served by the backend under /api. Only fields that are safe and
 // useful to show are included: the upstream data also carries score-entry PINs,
-// bank details, phone numbers etc. which must never leave the worker.
+// bank details, phone numbers etc. which must never leave the backend.
 
 export type GameStatus = "scheduled" | "played" | "postponed" | "stopped" | "cancelled";
 
@@ -51,6 +51,20 @@ export interface Side {
   logo: string | null;
   score: number | null;
   forfeit: boolean;
+  /** Kit colours as entered by the club, e.g. "Bleu". */
+  jersey: string | null;
+  shorts: string | null;
+}
+
+export interface Venue {
+  id: number | null;
+  name: string;
+  city: string;
+  /** Filled in from the venue list when known. */
+  street?: string;
+  zip?: string;
+  lat?: number | null;
+  lng?: number | null;
 }
 
 export interface Game {
@@ -63,9 +77,10 @@ export interface Game {
   series: string;
   seriesShort: string;
   round: string | null;
+  week: number | null;
   home: Side;
   away: Side;
-  venue: { id: number | null; name: string; city: string };
+  venue: Venue;
 }
 
 export interface Standing {
@@ -92,6 +107,22 @@ export interface Meta {
 
 export interface ClubDetail {
   club: Club;
+  games: Game[];
+}
+
+export interface Team {
+  id: number;
+  name: string;
+  full: string;
+  clubId: number | null;
+  club: string;
+  logo: string | null;
+}
+
+export interface TeamDetail {
+  team: Team;
+  /** Series this team plays in this season (league first, then cups). */
+  series: { id: number; name: string; shortName: string; games: number }[];
   games: Game[];
 }
 

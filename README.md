@@ -23,23 +23,49 @@ FR / NL / EN, built for phones first.
 https://<host>/ics/club/<clubId>.ics?lang=fr|nl|en
 https://<host>/ics/club/<clubId>.ics?teams=<teamId>,<teamId>
 https://<host>/ics/team/<teamId>.ics
+https://<host>/ics/series/<seriesId>.ics      (a whole competition)
 ```
+
+Events carry as much as possible in their notes: result or status, previous
+meeting, standings, kit colours, full venue address with directions, and links
+back to the app.
 
 ## Development
 
+Requires Docker.
+
 ```sh
-npm install
-npm run dev
+npm install          # editor tooling, typecheck, tests
+docker compose up    # http://localhost:5173
 ```
 
 See [AGENTS.md](AGENTS.md) for commands, architecture and project rules, and
 [docs/adr](docs/adr) for design decisions.
 
-## Deployment (Cloudflare, free tier)
+## Self-hosting
 
-1. Create a Cloudflare API token with the *Edit Cloudflare Workers* template.
-2. Add repository secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.
-3. Pushes to `main` deploy automatically after the tests pass; every Monday the
-   logos are rebuilt and redeployed.
+The app is one Docker image: Apache + PHP 8.4 serving the built frontend and
+the API, with an SQLite cache in a volume.
 
-Or deploy from your machine: `npx wrangler login && npm run deploy`.
+```sh
+docker run -d --name awbb-fan -p 8080:80 -v awbb-fan-data:/var/www/data \
+  --restart unless-stopped ghcr.io/thijs5/awbb-fan:latest
+```
+
+Works on any Docker host, including a Synology NAS (Container Manager). Put it
+behind a reverse proxy with HTTPS (needed for the service worker and calendar
+subscriptions on iOS).
+
+Without Docker: any host with PHP ≥ 8.2 and the `pdo_sqlite`, `curl` and
+(optionally) `gd` + `intl` extensions. Upload the contents of `dist/`
+(`npm run build`) plus the `server/` folder into the web root; Apache with
+`mod_rewrite` uses the included `.htaccess`. Settings can go in
+`server/config.php` (see `server/src/Infrastructure/Config.php`).
+
+### Calls to awbb.be
+
+Data is cached in SQLite and refreshed in the background: game lists every 5
+minutes on match days and up to every 6 hours otherwise, club and series lists
+daily, venues weekly. If awbb.be is unavailable the last good data is served.
+A budget (default 60 calls/minute, `UPSTREAM_BUDGET`) caps the load we can put
+on awbb.be. Every call is logged in the `upstream_log` table.

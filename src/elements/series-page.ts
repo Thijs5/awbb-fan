@@ -4,7 +4,8 @@ import { Data, api } from "../data";
 import { belgianToday } from "../format";
 import { getParam, setParam, setTitle } from "../router";
 import { favourite, t } from "../store";
-import { type Option, awaitData, gameList, segmented, standingsTable } from "../templates";
+import { type Option, awaitData, calendarCard, gameList, segmented, standingsTable } from "../templates";
+import { copyLink } from "./copy";
 import { AppElement } from "./base";
 
 type View = "standings" | "results" | "upcoming";
@@ -14,10 +15,12 @@ export class SeriesPage extends AppElement {
   static properties = {
     seriesId: { type: Number, attribute: "series-id" },
     limit: { state: true },
+    copied: { state: true },
   };
 
   seriesId = 0;
   limit = PAGE;
+  copied = false;
   private data = new Data<SeriesDetail>(this);
 
   render() {
@@ -27,7 +30,7 @@ export class SeriesPage extends AppElement {
   }
 
   private view({ series, standings, games }: SeriesDetail) {
-    const fav = favourite.get();
+    const focus = { clubId: favourite.get() };
     const today = belgianToday();
     const isResult = (g: Game) => g.status === "played" || g.date < today;
     const results = games.filter(isResult);
@@ -51,14 +54,22 @@ export class SeriesPage extends AppElement {
         this.limit = PAGE;
         setParam("view", v);
       })}
-      ${view === "standings" ? standingsTable(standings, fav) : ""}
+      ${view === "standings" ? standingsTable(standings, focus) : ""}
       ${view === "results"
-        ? gameList({ games: results, clubId: fav, order: "desc", empty: t("noResults"), showSeries: false, timeColumn: false, limit: this.limit, onMore: more })
+        ? gameList({ games: results, focus, pool: games, order: "desc", empty: t("noResults"), showSeries: false, timeColumn: false, limit: this.limit, onMore: more })
         : ""}
       ${view === "upcoming"
-        ? gameList({ games: upcoming, clubId: fav, order: "asc", empty: t("noUpcoming"), showSeries: false, limit: this.limit, onMore: more })
+        ? gameList({ games: upcoming, focus, pool: games, order: "asc", empty: t("noUpcoming"), showSeries: false, limit: this.limit, onMore: more })
         : ""}
+      ${calendarCard(`/ics/series/${series.id}.ics`, t("calendarTextSeries"), this.copied, (url) => this.copy(url))}
     `;
+  }
+
+  private async copy(url: string) {
+    if (await copyLink(url)) {
+      this.copied = true;
+      setTimeout(() => (this.copied = false), 2500);
+    }
   }
 }
 

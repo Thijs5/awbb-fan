@@ -29,6 +29,11 @@ export async function shot(page: Page, info: TestInfo, name: string, opts: { ful
   // full-page shots: load lazy logos below the fold too, then let them settle
   await page.evaluate(() => document.querySelectorAll("img[loading=lazy]").forEach((i) => ((i as HTMLImageElement).loading = "eager")));
   await page.waitForFunction(() => [...document.images].every((i) => i.complete));
+  // Full-page shots freeze fixed elements at the first viewport; pin the tab bar
+  // to the end of the page instead, where a user scrolling down sees it.
+  if (opts.fullPage ?? true) {
+    await page.addStyleTag({ content: "body{position:relative} .tabbar{position:absolute!important}" });
+  }
   const dir = `e2e/screenshots/${info.project.name}`;
   mkdirSync(dir, { recursive: true });
   await page.screenshot({ path: `${dir}/${name}.png`, fullPage: opts.fullPage ?? true, animations: "disabled" });

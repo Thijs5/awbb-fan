@@ -5,10 +5,23 @@ import { fixtureKey } from "./fixture-key.mjs";
 
 const PORT = Number(process.env.FIXTURE_PORT ?? 8790);
 const NONCE = "e2enonce";
+const HOST = process.env.FIXTURE_HOST ?? "127.0.0.1";
+/** Upstream request counts per path, so tests can check caching. */
+const stats = {};
 
 createServer(async (req, res) => {
   const url = new URL(req.url, "http://localhost");
   try {
+    if (url.pathname === "/__health") {
+      res.writeHead(204);
+      return res.end();
+    }
+    if (url.pathname === "/__stats") {
+      res.writeHead(200, { "Content-Type": "application/json" });
+      return res.end(JSON.stringify(stats));
+    }
+    const label = url.pathname === "/wp-json/bpleagues/v1/proxy" ? url.searchParams.get("_path") + "?" + [...url.searchParams].filter(([k]) => k !== "_path").map(([k, v]) => `${k}=${v}`).join("&") : url.pathname;
+    stats[label] = (stats[label] ?? 0) + 1;
     if (url.pathname === "/competitions-awbb/") {
       res.writeHead(200, { "Content-Type": "text/html" });
       return res.end(`<script>var bplVars = {"rest_nonce":"${NONCE}"};</script>`);
@@ -33,4 +46,4 @@ createServer(async (req, res) => {
   } catch {}
   res.writeHead(404);
   res.end();
-}).listen(PORT, "127.0.0.1", () => console.log(`fixture server on :${PORT}`));
+}).listen(PORT, HOST, () => console.log(`fixture server on ${HOST}:${PORT}`));

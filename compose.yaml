@@ -1,0 +1,26 @@
+# Development: PHP backend + Vite dev server with hot reload.
+#   docker compose up        → http://localhost:5173
+# The backend uses live awbb.be data (cached in the "data" volume).
+services:
+  backend:
+    build: { context: ., target: runtime }
+    ports: ["8080:80"]
+    volumes:
+      - ./server:/var/www/html/server
+      - data:/var/www/data
+    environment:
+      UPSTREAM_BUDGET: "60"
+
+  web:
+    image: node:22-bookworm-slim
+    working_dir: /app
+    command: npx vite --host 0.0.0.0
+    ports: ["5173:5173"]
+    volumes:
+      - .:/app
+    environment:
+      API_TARGET: http://backend
+    depends_on: [backend]
+
+volumes:
+  data:

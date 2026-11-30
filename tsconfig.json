@@ -17,8 +17,6 @@
   },
   "include": [
     "src",
-    "shared",
-    "e2e",
-    "*.ts"
+    "shared"
   ]
 }

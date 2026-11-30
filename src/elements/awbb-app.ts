@@ -9,6 +9,8 @@ import "./club-page";
 import "./clubs-page";
 import "./competitions-page";
 import "./series-page";
+import "./team-page";
+import "./match-page";
 
 export class AwbbApp extends AppElement {
   connectedCallback() {
@@ -31,6 +33,10 @@ export class AwbbApp extends AppElement {
     }
     if (path === "/competitions") return { section: "competitions", el: html`<competitions-page></competitions-page>` };
     if ((m = path.match(/^\/series\/(\d+)$/))) return { section: "competitions", el: html`<series-page series-id=${m[1]}></series-page>` };
+    if ((m = path.match(/^\/team\/(\d+)$/))) return { section: "clubs", el: html`<team-page team-id=${m[1]}></team-page>` };
+    if ((m = path.match(/^\/match\/(\d+)\/(\d+)$/))) {
+      return { section: "competitions", el: html`<match-page series-id=${m[1]} game-id=${m[2]}></match-page>` };
+    }
     setTitle(null);
     return {
       section: "",
@@ -54,7 +60,9 @@ export class AwbbApp extends AppElement {
     return html`
       <header class="topbar">
         <div class="topbar-inner">
-          <a href="/" class="brand" aria-label="awbb-fan">${icons.ball()}<span>awbb<span class="brand-dot">·</span>fan</span></a>
+          <a href="/" class="brand" aria-label="awbb-fan"
+            ><img class="brand-logo" src="/brand/awbb-logo.webp" alt="" width="52" height="32" /><span class="brand-fan">fan</span></a
+          >
           <nav class="topnav" aria-label="Navigation">${nav.map((n) => navLink(n, false))}</nav>
           <div class="lang" role="group" aria-label=${t("language")}>
             ${LANGS.map(

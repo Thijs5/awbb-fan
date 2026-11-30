@@ -2,15 +2,14 @@
   "name": "awbb-fan",
   "description": "Unofficial fan app for AWBB basketball: fixtures, scores, standings and calendar feeds.",
   "scripts": {
-    "dev": "vite dev",
+    "dev": "docker compose up --build",
     "build": "vite build",
-    "preview": "vite preview",
-    "deploy": "vite build && wrangler deploy",
-    "typecheck": "tsc -p . && tsc -p worker",
-    "test": "vitest run",
-    "test:e2e": "playwright test",
-    "fixtures:record": "node scripts/record-fixtures.mjs",
-    "logos": "node scripts/build-logos.mjs"
+    "typecheck": "tsc -p . && tsc -p tsconfig.node.json",
+    "test": "vitest run && npm run test:php",
+    "test:php": "docker run --rm -v \"$PWD/server:/s\" -w /s php:8.4-cli php tests/run.php",
+    "test:e2e": "docker compose -f compose.test.yaml up --build --abort-on-container-exit --exit-code-from e2e; s=$?; docker compose -f compose.test.yaml down -v >/dev/null 2>&1; exit $s",
+    "logos": "node scripts/build-logos.mjs",
+    "fixtures:record": "node scripts/record-fixtures.mjs"
   },
   "type": "module",
   "dependencies": {
@@ -19,14 +18,12 @@
     "lit": "^3.3.3"
   },
   "devDependencies": {
-    "@cloudflare/vite-plugin": "^1.70.2",
-    "@cloudflare/workers-types": "^5.20261129.1",
     "@playwright/test": "^1.65.1",
+    "@types/node": "^22.20.7",
     "sharp": "^0.35.6",
     "typescript": "^7.0.2",
     "vite": "^8.4.0",
-    "vitest": "^5.1.2",
-    "wrangler": "^4.169.1"
+    "vitest": "^5.1.2"
   },
   "private": true
 }

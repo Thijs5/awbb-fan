@@ -61,6 +61,7 @@ export class Data<T> implements ReactiveController {
 export const api = {
   clubs: "/api/clubs",
   club: (id: number) => `/api/clubs/${id}`,
+  team: (id: number) => `/api/teams/${id}`,
   seriesList: "/api/series",
   series: (id: number) => `/api/series/${id}`,
 };

@@ -1,6 +1,14 @@
 import { defineConfig } from "vite";
-import { cloudflare } from "@cloudflare/vite-plugin";
+
+// In development the PHP backend (docker compose service "app") serves the API.
+const api = process.env.API_TARGET ?? "http://localhost:8080";
 
 export default defineConfig({
-  plugins: [cloudflare()],
+  server: {
+    proxy: {
+      "/api": api,
+      "/ics": api,
+      "/img": api,
+    },
+  },
 });

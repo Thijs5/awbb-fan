@@ -7,7 +7,7 @@ const ORIGIN = "https://www.awbb.be";
 const IMG = "https://gestion.awbb.be/lms_league_ws/public/img/";
 const UA = "awbb-fan/1.0 (fixture recorder)";
 const SEASON = 75;
-const CLUB = 1223; // CRBB The Runners
+const CLUBS = [1223, 1282]; // CRBB The Runners, RBC Auderghem
 const SERIES = [6291, 6576]; // P3 Dames A (Bxl-BW), P1 Hommes (Liège)
 const TEAM = 51626;
 
@@ -48,14 +48,17 @@ await record("organization/byMyLeague");
 const clubs = await record("club/byMyLeague", { club_status_id: 1 });
 await record("serie/byMyLeague", { season_id: SEASON });
 await record("venue/byMyLeague");
-await record("game/byMyLeague", { club_id: CLUB, season_id: SEASON });
-await record("game/byMyLeague", { team_id: TEAM, season_id: SEASON });
+for (const club of CLUBS) await record("game/byMyLeague", { club_id: club, season_id: SEASON });
+const teams = new Set([TEAM]);
 for (const id of SERIES) {
   await record(`serie/${id}`);
-  await record("ranking/byMyLeague", { serie_id: id });
+  const ranking = await record("ranking/byMyLeague", { serie_id: id });
+  if (id === SERIES[0]) for (const r of ranking.elements) teams.add(r.team_id);
   await record("game/byMyLeague", { serie_id: id });
 }
-logos.add(clubs.elements.find((c) => c.id === CLUB)?.logo_img_url);
+// every team of the first series, so the e2e tests can click through to any of them
+for (const team of teams) await record("game/byMyLeague", { team_id: team, season_id: SEASON });
+for (const club of CLUBS) logos.add(clubs.elements.find((c) => c.id === club)?.logo_img_url);
 
 for (const p of logos) {
   if (!p) continue;

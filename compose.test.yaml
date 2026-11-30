@@ -1,0 +1,49 @@
+# Note: the backend is not called "app" — Chromium forces HTTPS for the .app TLD.
+# End-to-end tests: fake awbb.be + the production image + Playwright.
+#   npm run test:e2e
+services:
+  fixtures:
+    image: node:22-bookworm-slim
+    working_dir: /app
+    command: node scripts/fixture-server.mjs
+    volumes:
+      - ./scripts:/app/scripts:ro
+      - ./fixtures:/app/fixtures:ro
+    environment:
+      FIXTURE_HOST: 0.0.0.0
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:8790/__health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 2s
+      retries: 20
+
+  backend:
+    build: { context: ., target: runtime }
+    environment:
+      AWBB_ORIGIN: http://fixtures:8790
+      AWBB_IMG_ORIGIN: http://fixtures:8790/img
+    tmpfs:
+      - /var/www/data:mode=1777
+    depends_on:
+      fixtures: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost/"]
+      interval: 2s
+      retries: 30
+
+  e2e:
+    image: mcr.microsoft.com/playwright:v1.65.1-noble
+    working_dir: /work
+    user: "${UID:-1000}:${GID:-1000}"
+    command: npx playwright test ${E2E_ARGS:-}
+    volumes:
+      - .:/work
+    environment:
+      # Shares the backend's network: the app is http://localhost, a secure origin
+      # (needed for the service worker and clipboard tests).
+      E2E_BASE_URL: http://localhost
+      FIXTURE_URL: http://fixtures:8790
+      HOME: /tmp
+      CI: "1"
+    network_mode: "service:backend"
+    depends_on:
+      backend: { condition: service_healthy }

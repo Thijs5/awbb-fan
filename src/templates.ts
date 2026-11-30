@@ -3,12 +3,14 @@
 import { html, nothing, svg, type TemplateResult } from "lit";
 import type { Game, Side, Standing } from "../shared/types";
 import type { Loadable } from "./data";
-import { belgianToday, dayHeading } from "./format";
+import { parseColours } from "../shared/colors";
+import { isFlagged, mapsUrl, previousMeeting } from "../shared/games";
+import { belgianToday, dayHeading, shortDate } from "./format";
 import { lang, t } from "./store";
 
 // ---------- logo ----------
 
-/** Club logo: prebuilt static WebP → worker /img fallback → initials. */
+/** Club logo: prebuilt static WebP → server /img fallback → initials. */
 export function logo(clubId: number | null, src: string | null, name: string, size = 28) {
   return html`<club-logo .clubId=${clubId} .src=${src} .name=${name} .size=${size}></club-logo>`;
 }
@@ -108,59 +110,95 @@ export const normalize = (s: string) =>
 
 // ---------- games ----------
 
+/** Highlight: a club (club pages, favourite) or one team (team pages). */
+export interface Focus {
+  clubId?: number | null;
+  teamId?: number | null;
+}
+
+const isFocus = (side: Side, f: Focus) => (f.teamId ? side.teamId === f.teamId : !!f.clubId && side.clubId === f.clubId);
+
 function teamLine(side: Side, other: Side, played: boolean, ours: boolean) {
   const won = played && side.score !== null && other.score !== null && side.score > other.score;
   return html`<div class=${"team-line" + (won ? " is-winner" : "") + (ours ? " is-ours" : "")}>
     ${logo(side.clubId, side.logo, side.club || side.team, 22)}
-    <span class="team-name">${side.team}${side.forfeit ? html`<span class="tag tag-quiet">${t("forfeit")}</span>` : nothing}</span>
+    <span class="team-name"
+      ><a href="/team/${side.teamId}" class="team-link">${side.team}</a>${side.forfeit
+        ? html`<span class="tag tag-quiet">${t("forfeit")}</span>`
+        : nothing}</span
+    >
     ${played ? html`<span class="score">${side.score ?? "–"}</span>` : nothing}
   </div>`;
 }
 
-/** W/L badge from the point of view of `clubId`, when it played this game. */
-function resultBadge(game: Game, clubId: number | null) {
-  const ours = game.home.clubId === clubId ? game.home : game.away.clubId === clubId ? game.away : null;
+/** W/L badge from the point of view of the focused club/team, when it played this game. */
+function resultBadge(game: Game, focus: Focus) {
+  const ours = isFocus(game.home, focus) ? game.home : isFocus(game.away, focus) ? game.away : null;
   const them = ours === game.home ? game.away : game.home;
   if (!ours || ours.score === null || them.score === null || ours.score === them.score) return nothing;
   const won = ours.score > them.score;
   return html`<span class=${"result " + (won ? "result-win" : "result-loss")} title=${won ? t("won") : t("lost")}>${won ? t("resultWin") : t("resultLoss")}</span>`;
 }
 
-export function gameCard(game: Game, clubId: number | null, showSeries = true, timeColumn = true) {
+/** "Précédent 24/10 : 40–47", scores in this card's home/away order. */
+function previousLine(game: Game, prev: Game | null) {
+  if (!prev) return nothing;
+  const sameOrder = prev.home.teamId === game.home.teamId;
+  const a = sameOrder ? prev.home.score : prev.away.score;
+  const b = sameOrder ? prev.away.score : prev.home.score;
+  return html`<div class="game-prev" data-testid="previous-meeting">
+    ${t("previous")} ${shortDate(prev.date, lang.get())} · <span class="game-prev-score">${a}–${b}</span>
+  </div>`;
+}
+
+export function gameCard(
+  game: Game,
+  opts: { focus?: Focus; showSeries?: boolean; timeColumn?: boolean; prev?: Game | null } = {},
+) {
+  const { focus = {}, showSeries = true, timeColumn = true, prev = null } = opts;
   const played = game.status === "played";
-  const flagged = game.status === "postponed" || game.status === "cancelled" || game.status === "stopped";
+  const flagged = isFlagged(game);
   const venue = [game.venue.name, game.venue.city].filter(Boolean).join(", ");
+  const maps = mapsUrl(game);
   const lead = flagged
     ? html`<span class="tag tag-warn">${t(game.status as "postponed")}</span>`
     : played
-      ? resultBadge(game, clubId)
+      ? resultBadge(game, focus)
       : (game.time ?? "–");
-  return html`<a href="/series/${game.seriesId}" class=${"game" + (flagged ? " is-flagged" : "") + (timeColumn ? "" : " no-lead")} data-testid="game">
+  return html`<article class=${"game" + (flagged ? " is-flagged" : "") + (timeColumn ? "" : " no-lead")} data-testid="game">
+    <a class="game-link" href="/match/${game.seriesId}/${game.id}" aria-label="${game.home.team} – ${game.away.team}"></a>
     ${timeColumn ? html`<div class="game-time">${lead}</div>` : nothing}
     <div class="game-teams">
-      ${teamLine(game.home, game.away, played, !!clubId && game.home.clubId === clubId)}
-      ${teamLine(game.away, game.home, played, !!clubId && game.away.clubId === clubId)}
+      ${teamLine(game.home, game.away, played, isFocus(game.home, focus))}
+      ${teamLine(game.away, game.home, played, isFocus(game.away, focus))}
       <div class="game-meta">
-        ${showSeries ? html`<span class="game-series">${game.seriesShort}</span>` : nothing}
-        ${venue ? html`<span class="game-venue">${venue}</span>` : nothing}
+        ${showSeries ? html`<a class="game-series" href="/series/${game.seriesId}">${game.seriesShort}</a>` : nothing}
+        ${venue
+          ? maps
+            ? html`<a class="game-venue" href=${maps} target="_blank" rel="noopener">${venue}</a>`
+            : html`<span class="game-venue">${venue}</span>`
+          : nothing}
       </div>
+      ${previousLine(game, prev)}
     </div>
-  </a>`;
+  </article>`;
 }
 
 /** Games grouped by day. `limit` is controlled by the caller ("show more"). */
 export function gameList(opts: {
   games: Game[];
-  clubId: number | null;
+  focus?: Focus;
   order: "asc" | "desc";
   empty: string;
   showSeries?: boolean;
   /** Results lists without a club context have nothing to show in the left column. */
   timeColumn?: boolean;
+  /** Games to look for previous meetings in (defaults to `games`). */
+  pool?: Game[];
   limit: number;
   onMore: () => void;
 }) {
-  const { games, clubId, order, empty, showSeries = true, timeColumn = true, limit, onMore } = opts;
+  const { games, focus, order, empty, showSeries = true, timeColumn = true, pool = games, limit, onMore } = opts;
   if (!games.length) return html`<p class="empty">${empty}</p>`;
   const today = belgianToday();
   const sorted = order === "asc" ? games : [...games].reverse();
@@ -174,17 +212,30 @@ export function gameList(opts: {
     ${days.map(
       ([date, list]) => html`<section class="day">
         <h3 class="day-heading">${dayHeading(date, lang.get(), { today: t("today"), tomorrow: t("tomorrow") }, today)}</h3>
-        <div class="day-games">${list.map((g) => gameCard(g, clubId, showSeries, timeColumn))}</div>
+        <div class="day-games">
+          ${list.map((g) => gameCard(g, { focus, showSeries, timeColumn, prev: previousMeeting(g, pool) }))}
+        </div>
       </section>`,
     )}
     ${sorted.length > limit ? html`<button class="button button-wide" @click=${onMore}>${t("showMore")}</button>` : nothing}
   </div>`;
 }
 
+// ---------- kit colours ----------
+
+/** "● Bleu" with drawn colour dots (no emoji in the UI). */
+export function kit(text: string | null) {
+  if (!text) return nothing;
+  return html`<span class="kit"
+    >${parseColours(text).map((c) => html`<span class="swatch swatch-${c}" aria-hidden="true"></span>`)}<span>${text}</span></span
+  >`;
+}
+
 // ---------- standings ----------
 
-export function standingsTable(rows: Standing[], clubId: number | null) {
+export function standingsTable(rows: Standing[], focus: Focus = {}) {
   if (!rows.length) return html`<p class="empty">${t("noRanking")}</p>`;
+  const ours = (r: Standing) => (focus.teamId ? r.teamId === focus.teamId : !!focus.clubId && r.clubId === focus.clubId);
   return html`<div class="table-wrap">
     <table class="standings">
       <thead>
@@ -202,12 +253,12 @@ export function standingsTable(rows: Standing[], clubId: number | null) {
       <tbody>
         ${rows.map((r) => {
           const diff = r.pointsFor - r.pointsAgainst;
-          return html`<tr class=${clubId && r.clubId === clubId ? "is-ours" : ""}>
+          return html`<tr class=${ours(r) ? "is-ours" : ""}>
             <td class="c-pos">${r.position}</td>
             <td class="c-team">
               <span class="team-cell">
                 ${logo(r.clubId, r.logo, r.team, 22)}
-                ${r.clubId ? html`<a href="/club/${r.clubId}" class="team-link">${r.team}</a>` : html`<span>${r.team}</span>`}
+                <a href="/team/${r.teamId}" class="team-link">${r.team}</a>
               </span>
             </td>
             <td class="c-num">${r.played}</td>
@@ -225,7 +276,7 @@ export function standingsTable(rows: Standing[], clubId: number | null) {
 
 // ---------- calendar subscription ----------
 
-export function calendarCard(path: string, teamName: string | null, copied: boolean, onCopy: (url: string) => void) {
+export function calendarCard(path: string, note: string | null, copied: boolean, onCopy: (url: string) => void) {
   const sep = path.includes("?") ? "&" : "?";
   const https = `${location.origin}${path}${sep}lang=${lang.get()}`;
   const webcal = https.replace(/^https?:/, "webcal:");
@@ -233,7 +284,7 @@ export function calendarCard(path: string, teamName: string | null, copied: bool
     <div class="calendar-icon" aria-hidden="true">${icons.calendar()}</div>
     <div class="calendar-body">
       <h2 id="cal-title">${t("calendarTitle")}</h2>
-      <p>${t("calendarText")} ${teamName ? t("calendarTextTeam", { team: teamName }) : nothing}</p>
+      <p>${t("calendarText")} ${note ?? nothing}</p>
       <div class="calendar-actions">
         <a class="button button-primary" href=${webcal} data-testid="subscribe">${t("subscribe")}</a>
         <button class="button" @click=${() => onCopy(https)} data-testid="copy-link">${copied ? t("copied") : t("copyLink")}</button>
