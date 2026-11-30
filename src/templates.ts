@@ -148,7 +148,7 @@ function teamLine(side: Side, other: Side, played: boolean, ours: boolean) {
 }
 
 /** W/L badge from the point of view of the focused club/team, when it played this game. */
-function resultBadge(game: Game, focus: Focus) {
+export function resultBadge(game: Game, focus: Focus) {
   const ours = isFocus(game.home, focus) ? game.home : isFocus(game.away, focus) ? game.away : null;
   const them = ours === game.home ? game.away : game.home;
   if (!ours || ours.score === null || them.score === null || ours.score === them.score) return nothing;

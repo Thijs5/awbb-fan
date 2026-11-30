@@ -39,6 +39,27 @@ test.describe("click-through", () => {
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(name);
   });
 
+  test("team results put the selected team's score first at home and away", async ({ page }, info) => {
+    await page.goto(`/team/${OPPONENT_TEAM}?view=results`);
+    const list = page.getByRole("list", { name: "Résultats" });
+    const first = list.getByTestId("game").first();
+    await expect(first.getByRole("link", { name: "Genappe Lothier", exact: true })).toBeVisible();
+    await expect(first.locator("time")).toHaveAttribute("datetime", "2026-11-21");
+    await expect(first.locator(".team-result-meta")).toContainText("Extérieur");
+    await expect(first.locator(".team-result-score")).toContainText("36–49");
+    await expect(first.getByRole("link", { name: "P3D A" })).toHaveAttribute("href", `/series/${SERIES}`);
+    const home = list.getByTestId("game").filter({ hasText: "CRBB The Runners B" });
+    await expect(home.locator(".team-result-meta")).toContainText("Domicile");
+    await expect(home.locator(".team-result-score")).toContainText("40–47");
+    await shot(page, info, "48-team-results", { fullPage: false });
+    if (isDesktop(info)) {
+      await first.getByRole("link", { name: "Genappe Lothier", exact: true }).hover();
+      await shot(page, info, "48b-hover-team-results", { fullPage: false });
+    }
+    await home.locator(".game-link").click();
+    await expect(page).toHaveURL(new RegExp(`/match/${SERIES}/${PLAYED_GAME}$`));
+  });
+
   test("club teams tab lists every team", async ({ page }, info) => {
     await page.goto(`/club/${CLUB}`);
     await page.getByRole("tab", { name: /Équipes/ }).click();

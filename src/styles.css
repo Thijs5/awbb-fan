@@ -853,6 +853,69 @@ main {
   color: var(--muted);
 }
 
+.team-results-note {
+  margin: 0 0 6px;
+  text-align: right;
+}
+.team-results > .button {
+  margin-top: 12px;
+}
+.game.team-result {
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+}
+.team-result-date,
+.team-result-meta {
+  color: var(--muted);
+  font-size: 13px;
+}
+.team-result-date {
+  font-variant-numeric: tabular-nums;
+}
+.team-result-opponent {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+.team-result-details {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.team-result-name {
+  font-weight: 600;
+  text-decoration: none;
+}
+@media (hover: hover) {
+  .team-result-name:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+.team-result-score {
+  display: grid;
+  grid-template-columns: minmax(55px, auto) 24px;
+  align-items: center;
+  justify-items: end;
+  gap: 5px;
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.team-result-score .result {
+  width: 24px;
+  height: 24px;
+  font-family: var(--font);
+}
+.team-result-score .tag {
+  grid-column: 1 / -1;
+  font-family: var(--font);
+}
+
 /* ---------- standings ---------- */
 
 .table-wrap {
