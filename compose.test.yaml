@@ -1,6 +1,9 @@
 # Note: the backend is not called "app" — Chromium forces HTTPS for the .app TLD.
 # End-to-end tests: fake awbb.be + the production image + Playwright.
 #   npm run test:e2e
+# Own project name, so running the tests never touches the dev stack (compose.yaml).
+name: awbb-fan-test
+
 services:
   fixtures:
     image: node:22-bookworm-slim
