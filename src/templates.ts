@@ -1,7 +1,8 @@
 // Stateless UI pieces as lit-html template functions.
 
 import { html, nothing, svg, type TemplateResult } from "lit";
-import type { Game, Side, Standing } from "../shared/types";
+import { ifDefined } from "lit/directives/if-defined.js";
+import type { Club, Game, Side, Standing } from "../shared/types";
 import type { Loadable } from "./data";
 import { parseColours } from "../shared/colors";
 import { isFlagged, mapsUrl, previousMeeting } from "../shared/games";
@@ -45,6 +46,56 @@ export const icons = {
     </svg>`,
 };
 
+// ---------- headings and directory rows ----------
+
+export function clubHeading(club: { id: number | null; logo: string | null; name: string }, title: TemplateResult, details: TemplateResult) {
+  return html`<header class="club-head">
+    ${logo(club.id, club.logo, club.name, 64)}
+    <div class="club-head-text">${title}${details}</div>
+  </header>`;
+}
+
+export function linkedRow({
+  href, title, subtitle, leading, trailing = icons.chevron(), compact = false, testId,
+}: {
+  href: string;
+  title: string | TemplateResult;
+  subtitle?: string;
+  leading?: TemplateResult;
+  trailing?: TemplateResult | typeof nothing;
+  compact?: boolean;
+  testId?: string;
+}) {
+  return html`<a href=${href} class=${compact ? "row row-compact" : "row"} data-testid=${ifDefined(testId)}>
+    ${leading ?? nothing}
+    <span class="row-text">
+      <span class="row-title">${title}</span>
+      ${subtitle !== undefined ? html`<span class="row-sub">${subtitle}</span>` : nothing}
+    </span>
+    ${trailing}
+  </a>`;
+}
+
+export function clubRowLink(club: Club, testId: string, trailing?: TemplateResult | typeof nothing) {
+  return linkedRow({
+    href: `/club/${club.id}`,
+    title: club.name,
+    subtitle: [club.city, club.league === club.city ? "" : club.league].filter(Boolean).join(" · "),
+    leading: logo(club.id, club.logo, club.name, 36),
+    trailing,
+    testId,
+  });
+}
+
+export function favouriteAction(active: boolean, toggle: () => void) {
+  return html`<div class="club-actions">
+    ${active
+      ? html`<span class="fav-badge" data-testid="fav-badge">${icons.star(true)} ${t("isFavourite")}</span>
+          <button class="link-button" @click=${toggle} data-testid="remove-favourite">${t("removeFavourite")}</button>`
+      : html`<button class="button" @click=${toggle} data-testid="set-favourite">${icons.star()} ${t("setFavourite")}</button>`}
+  </div>`;
+}
+
 // ---------- loading / error ----------
 
 export function awaitData<T>(data: Loadable<T>, ready: (d: T) => unknown) {
@@ -70,6 +121,10 @@ export interface Option<T> {
   count?: number;
 }
 
+function filterChip(label: string, active: boolean, onClick: () => void) {
+  return html`<button class=${active ? "chip is-active" : "chip"} aria-pressed=${active} @click=${onClick}>${label}</button>`;
+}
+
 export function segmented<T extends string>(label: string, value: T, options: Option<T>[], onChange: (v: T) => void) {
   return html`<div class="segmented" role="tablist" aria-label=${label}>
     ${options.map(
@@ -82,24 +137,22 @@ export function segmented<T extends string>(label: string, value: T, options: Op
 
 export function chips<T>(label: string, value: T | null, options: Option<T | null>[], onChange: (v: T | null) => void) {
   return html`<div class="chips" role="group" aria-label=${label}>
-    ${options.map(
-      (o) => html`<button class=${"chip" + (o.value === value ? " is-active" : "")} aria-pressed=${o.value === value ? "true" : "false"} @click=${() => onChange(o.value)}>${o.label}</button>`,
-    )}
+    ${options.map((o) => filterChip(o.label, o.value === value, () => onChange(o.value)))}
   </div>`;
 }
 
 /** Toggle chips: any number can be on; the "all" chip clears the selection. */
 export function multiChips<T>(label: string, allLabel: string, selected: T[], options: Option<T>[], onChange: (v: T[]) => void) {
   const toggle = (v: T) => onChange(selected.includes(v) ? selected.filter((x) => x !== v) : [...selected, v]);
-  const none = selected.length === 0;
   return html`<div class="chips" role="group" aria-label=${label}>
-    <button class=${"chip" + (none ? " is-active" : "")} aria-pressed=${none ? "true" : "false"} @click=${() => onChange([])}>${allLabel}</button>
-    ${options.map((o) => {
-      const on = selected.includes(o.value);
-      return html`<button class=${"chip" + (on ? " is-active" : "")} aria-pressed=${on ? "true" : "false"} @click=${() => toggle(o.value)}>${o.label}</button>`;
-    })}
+    ${filterChip(allLabel, selected.length === 0, () => onChange([]))}
+    ${options.map((o) => filterChip(o.label, selected.includes(o.value), () => toggle(o.value)))}
   </div>`;
 }
+
+export const emptyState = (message: string) => html`<p class="empty">${message}</p>`;
+export const showMoreButton = (onMore: () => void) =>
+  html`<button class="button button-wide" @click=${onMore}>${t("showMore")}</button>`;
 
 export function searchField(value: string, placeholder: string, onInput: (v: string) => void) {
   return html`<label class="search">
@@ -133,6 +186,16 @@ export interface Focus {
 
 const isFocus = (side: Side, f: Focus) =>
   f.teamId ? side.teamId === f.teamId : side.clubId !== null && !!f.clubIds?.includes(side.clubId);
+
+export function matchLink(game: Game, label = `${game.home.team} – ${game.away.team}`) {
+  return html`<a class="game-link" href="/match/${game.seriesId}/${game.id}" aria-label=${label}></a>`;
+}
+
+export function gameStatusTag(game: Game) {
+  return isFlagged(game)
+    ? html`<span class="tag tag-warn">${t(game.status as "postponed" | "stopped" | "cancelled")}</span>`
+    : nothing;
+}
 
 function teamLine(side: Side, other: Side, played: boolean, ours: boolean) {
   const won = played && side.score !== null && other.score !== null && side.score > other.score;
@@ -177,12 +240,12 @@ export function gameCard(
   const venue = [game.venue.name, game.venue.city].filter(Boolean).join(", ");
   const maps = mapsUrl(game);
   const lead = flagged
-    ? html`<span class="tag tag-warn">${t(game.status as "postponed")}</span>`
+    ? gameStatusTag(game)
     : played
       ? resultBadge(game, focus)
       : (game.time ?? "–");
   return html`<article class=${"game" + (flagged ? " is-flagged" : "") + (timeColumn ? "" : " no-lead")} data-testid="game">
-    <a class="game-link" href="/match/${game.seriesId}/${game.id}" aria-label="${game.home.team} – ${game.away.team}"></a>
+    ${matchLink(game)}
     ${timeColumn ? html`<div class="game-time">${lead}</div>` : nothing}
     <div class="game-teams">
       ${teamLine(game.home, game.away, played, isFocus(game.home, focus))}
@@ -215,7 +278,7 @@ export function gameList(opts: {
   onMore: () => void;
 }) {
   const { games, focus, order, empty, showSeries = true, timeColumn = true, pool = games, limit, onMore } = opts;
-  if (!games.length) return html`<p class="empty">${empty}</p>`;
+  if (!games.length) return emptyState(empty);
   const today = belgianToday();
   const sorted = order === "asc" ? games : [...games].reverse();
   const days: [string, Game[]][] = [];
@@ -233,7 +296,7 @@ export function gameList(opts: {
         </div>
       </section>`,
     )}
-    ${sorted.length > limit ? html`<button class="button button-wide" @click=${onMore}>${t("showMore")}</button>` : nothing}
+    ${sorted.length > limit ? showMoreButton(onMore) : nothing}
   </div>`;
 }
 
@@ -250,7 +313,7 @@ export function kit(text: string | null) {
 // ---------- standings ----------
 
 export function standingsTable(rows: Standing[], focus: Focus = {}) {
-  if (!rows.length) return html`<p class="empty">${t("noRanking")}</p>`;
+  if (!rows.length) return emptyState(t("noRanking"));
   const ours = (r: Standing) => (focus.teamId ? r.teamId === focus.teamId : r.clubId !== null && !!focus.clubIds?.includes(r.clubId));
   return html`<div class="table-wrap">
     <table class="standings">
@@ -288,24 +351,4 @@ export function standingsTable(rows: Standing[], focus: Focus = {}) {
       </tbody>
     </table>
   </div>`;
-}
-
-// ---------- calendar subscription ----------
-
-export function calendarCard(path: string, note: string | null, copied: boolean, onCopy: (url: string) => void) {
-  const sep = path.includes("?") ? "&" : "?";
-  const https = `${location.origin}${path}${sep}lang=${lang.get()}`;
-  const webcal = https.replace(/^https?:/, "webcal:");
-  return html`<aside class="calendar-card" aria-labelledby="cal-title">
-    <div class="calendar-icon" aria-hidden="true">${icons.calendar()}</div>
-    <div class="calendar-body">
-      <h2 id="cal-title">${t("calendarTitle")}</h2>
-      <p>${t("calendarText")} ${note ?? nothing}</p>
-      <div class="calendar-actions">
-        <a class="button button-primary" href=${webcal} data-testid="subscribe">${t("subscribe")}</a>
-        <button class="button" @click=${() => onCopy(https)} data-testid="copy-link">${copied ? t("copied") : t("copyLink")}</button>
-      </div>
-      <p class="hint">${t("calendarHelp")}</p>
-    </div>
-  </aside>`;
 }

@@ -2,6 +2,13 @@ export type Lang = "fr" | "nl" | "en";
 export const LANGS: Lang[] = ["fr", "nl", "en"];
 
 const fr = {
+  componentGallery: "Galerie de composants",
+  componentExamples: "Exemples interactifs avec des données de démonstration.",
+  componentFoundations: "Couleurs et icônes",
+  componentControls: "Contrôles",
+  componentDirectory: "Annuaire",
+  componentCalendars: "Abonnements au calendrier",
+  componentStates: "États",
   myClub: "Mes clubs",
   clubs: "Clubs",
   competitions: "Compétitions",
@@ -95,6 +102,13 @@ const fr = {
 type Dict = typeof fr;
 
 const nl: Dict = {
+  componentGallery: "Componentengalerij",
+  componentExamples: "Interactieve voorbeelden met demogegevens.",
+  componentFoundations: "Kleuren en pictogrammen",
+  componentControls: "Bediening",
+  componentDirectory: "Clublijst en competities",
+  componentCalendars: "Agenda-abonnementen",
+  componentStates: "Toestanden",
   myClub: "Mijn clubs",
   clubs: "Clubs",
   competitions: "Competities",
@@ -186,6 +200,13 @@ const nl: Dict = {
 };
 
 const en: Dict = {
+  componentGallery: "Component gallery",
+  componentExamples: "Interactive examples with sample data.",
+  componentFoundations: "Colors and icons",
+  componentControls: "Controls",
+  componentDirectory: "Directory",
+  componentCalendars: "Calendar subscriptions",
+  componentStates: "States",
   myClub: "My clubs",
   clubs: "Clubs",
   competitions: "Competitions",

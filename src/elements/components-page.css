@@ -1,0 +1,52 @@
+components-page {
+  display: block;
+}
+
+.component-gallery {
+  display: grid;
+  gap: var(--space-6);
+}
+
+.component-gallery > header p,
+.component-section .group-title {
+  margin: 0;
+}
+
+.component-section {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.component-swatches {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(80px, 1fr));
+  gap: var(--space-3);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.component-swatches span {
+  display: block;
+  height: var(--space-6);
+  margin-bottom: var(--space-2);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+}
+
+.component-swatches code {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.component-inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.component-section :is(.calendar-card, .chips, .club-actions, .search, .segmented) {
+  margin-block: 0;
+}

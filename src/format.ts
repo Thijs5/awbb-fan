@@ -1,8 +1,19 @@
 import { LOCALES, type Lang } from "./i18n";
+import type { Game } from "../shared/types";
 
 /** Today's date in Belgium as YYYY-MM-DD. */
 export function belgianToday(now = new Date()): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Brussels" }).format(now);
+}
+
+export function splitGames(games: Game[], today = belgianToday()) {
+  const results: Game[] = [];
+  const upcoming: Game[] = [];
+  for (const game of games) {
+    const list = game.status === "played" || game.date < today ? results : upcoming;
+    list.push(game);
+  }
+  return { results, upcoming };
 }
 
 const asUtc = (date: string) => new Date(date + "T12:00:00Z");

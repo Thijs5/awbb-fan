@@ -1,11 +1,11 @@
 import { html } from "lit";
-import type { Game, SeriesDetail } from "../../shared/types";
+import type { SeriesDetail } from "../../shared/types";
 import { Data, api } from "../data";
-import { belgianToday } from "../format";
+import { splitGames } from "../format";
 import { getParam, setParam, setTitle } from "../router";
 import { favourites, t } from "../store";
-import { type Option, awaitData, calendarCard, gameList, segmented, standingsTable } from "../templates";
-import { copyLink } from "./copy";
+import { type Option, awaitData, gameList, segmented, standingsTable } from "../templates";
+import "./calendar-feed";
 import { AppElement } from "./base";
 
 type View = "standings" | "results" | "upcoming";
@@ -15,12 +15,10 @@ export class SeriesPage extends AppElement {
   static properties = {
     seriesId: { type: Number, attribute: "series-id" },
     limit: { state: true },
-    copied: { state: true },
   };
 
   seriesId = 0;
   limit = PAGE;
-  copied = false;
   private data = new Data<SeriesDetail>(this);
 
   render() {
@@ -31,10 +29,7 @@ export class SeriesPage extends AppElement {
 
   private view({ series, standings, games }: SeriesDetail) {
     const focus = { clubIds: favourites.get() };
-    const today = belgianToday();
-    const isResult = (g: Game) => g.status === "played" || g.date < today;
-    const results = games.filter(isResult);
-    const upcoming = games.filter((g) => !isResult(g));
+    const { results, upcoming } = splitGames(games);
 
     const options: Option<View>[] = [];
     if (standings.length) options.push({ value: "standings", label: t("standings") });
@@ -61,15 +56,8 @@ export class SeriesPage extends AppElement {
       ${view === "upcoming"
         ? gameList({ games: upcoming, focus, pool: games, order: "asc", empty: t("noUpcoming"), showSeries: false, limit: this.limit, onMore: more })
         : ""}
-      ${calendarCard(`/ics/series/${series.id}.ics`, t("calendarTextSeries"), this.copied, (url) => this.copy(url))}
+      <calendar-feed .path=${`/ics/series/${series.id}.ics`} .note=${t("calendarTextSeries")}></calendar-feed>
     `;
-  }
-
-  private async copy(url: string) {
-    if (await copyLink(url)) {
-      this.copied = true;
-      setTimeout(() => (this.copied = false), 2500);
-    }
   }
 }
 

@@ -1,11 +1,11 @@
 import { html, nothing } from "lit";
-import { address, hasScore, isFlagged, mapsUrl, meetings } from "../../shared/games";
+import { address, hasScore, mapsUrl, meetings } from "../../shared/games";
 import type { Game, SeriesDetail, Side, Standing } from "../../shared/types";
 import { Data, api } from "../data";
 import { dayHeading } from "../format";
 import { setTitle } from "../router";
 import { lang, t } from "../store";
-import { awaitData, gameList, kit, logo } from "../templates";
+import { awaitData, gameList, gameStatusTag, kit, logo } from "../templates";
 import { AppElement } from "./base";
 
 /** One colour when shirt and shorts match, else "shirt / shorts". */
@@ -70,7 +70,7 @@ export class MatchPage extends AppElement {
           ${played
             ? html`<span class="board-score"><span class=${homeWon ? "is-winner" : ""}>${game.home.score}</span><span class="board-dash">–</span><span class=${awayWon ? "is-winner" : ""}>${game.away.score}</span></span>`
             : html`<span class="board-time">${game.time ?? "–"}</span>`}
-          ${isFlagged(game) ? html`<span class="tag tag-warn">${t(game.status as "postponed")}</span>` : nothing}
+          ${gameStatusTag(game)}
           ${game.home.forfeit || game.away.forfeit ? html`<span class="tag tag-quiet">${t("forfeit")}</span>` : nothing}
         </div>
         ${this.side(game.away, byTeam.get(game.away.teamId), "away")}

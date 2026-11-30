@@ -1,63 +1,5 @@
 /* awbb-fan — phone first. */
 
-:root {
-  --bg: #f5f5f5;
-  --surface: #ffffff;
-  --surface-2: #fafafa;
-  --ink: #17181b;
-  --muted: #676a70;
-  --line: #dedfe1;
-  --line-strong: #caced2;
-  --accent: #c8501d;
-  --accent-hover: #ad4416;
-  --accent-ink: #ffffff;
-  --accent-soft: #fbeadf;
-  --ours: #fff4ec;
-  --warn-bg: #fdefd2;
-  --warn-ink: #7c4a00;
-  --win: #2f7d4f;
-  --loss: #b5452f;
-  --draw: #8a8d92;
-  --ball-lines: #7a2c0b;
-  --hover: rgba(23, 24, 27, 0.055);
-  --press: rgba(23, 24, 27, 0.08);
-  --focus: #1f5fbf;
-  --shadow: 0 1px 0 rgba(23, 24, 27, 0.04), 0 1px 3px rgba(23, 24, 27, 0.06);
-
-  --font: "Barlow", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-display: "Barlow Condensed", "Barlow", system-ui, sans-serif;
-  --radius: 12px;
-  --gutter: 16px;
-  --tabbar-h: 60px;
-  color-scheme: light;
-}
-
-:root[data-theme="dark"] {
-  --bg: #131416;
-  --surface: #1c1e21;
-  --surface-2: #181a1c;
-  --ink: #edebe6;
-  --muted: #9b9ea4;
-  --line: #2b2e32;
-  --line-strong: #3a3e43;
-  --accent: #ec7a45;
-  --accent-hover: #f28d5d;
-  --accent-ink: #1b0f08;
-  --accent-soft: #3a2419;
-  --ours: #2a1f19;
-  --warn-bg: #3b2c12;
-  --warn-ink: #f2c879;
-  --win: #5cbf85;
-  --loss: #e57b64;
-  --draw: #8d9096;
-  --ball-lines: #5a230b;
-  --hover: rgba(255, 255, 255, 0.045);
-  --press: rgba(255, 255, 255, 0.08);
-  --focus: #79a8ff;
-  --shadow: none;
-  color-scheme: dark;
-}
-
 * {
   box-sizing: border-box;
 }
@@ -284,7 +226,7 @@ main {
 
 .page-title,
 .intro h1,
-.club-head h1,
+.club-head :is(h1, h3),
 .series-head h1 {
   font-family: var(--font-display);
   font-weight: 700;
@@ -331,7 +273,7 @@ main {
 .club-head-text {
   min-width: 0;
 }
-.club-head h1 {
+.club-head :is(h1, h3) {
   overflow-wrap: anywhere;
 }
 .club-head p {
@@ -398,7 +340,7 @@ main {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: var(--space-2);
   min-height: 44px;
   padding: 0 16px;
   border-radius: 10px;
@@ -481,7 +423,7 @@ main {
 
 .chips {
   display: flex;
-  gap: 8px;
+  gap: var(--space-2);
   overflow-x: auto;
   margin: 0 calc(-1 * var(--gutter));
   padding: 2px var(--gutter);
@@ -574,7 +516,7 @@ main {
 .row {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--space-3);
   min-height: 60px;
   padding: 10px 14px;
   text-decoration: none;
@@ -1131,6 +1073,7 @@ main {
 /* ---------- custom elements (light DOM) ---------- */
 
 awbb-app,
+calendar-feed,
 club-page,
 clubs-page,
 competitions-page,

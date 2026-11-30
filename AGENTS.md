@@ -10,9 +10,14 @@ Guidance for coding agents (and humans) working on awbb-fan.
 - **Phone first.** Most users are on phones. Every screen must be readable at
   390px wide: no truncated scores, team names or dates that matter.
 - **Design:** must not look AI-generated or templated — no gradients, glows,
-  emoji, glassy cards or purple defaults. Barlow / Barlow Condensed, the warm
-  paper palette and one orange accent. Use tabular figures for numbers, not
+  emoji, glassy cards or purple defaults. Barlow / Barlow Condensed, a neutral
+  light background and one orange accent. Use tabular figures for numbers, not
   monospace fonts.
+- **Use the design system.** Check [the component gallery](http://localhost:5173/components),
+  `src/templates.ts` and the shared elements in `src/elements/` before adding UI.
+  Reuse an existing component first, then extend it with a compatible variant
+  if needed. Use tokens from `src/tokens.css`. Add an example to the gallery
+  when you introduce or materially change a reusable component. See ADR 0004.
 - **Every feature ships with Playwright e2e tests that write screenshots**
   (phone + desktop, including hover states on desktop) to `e2e/screenshots/`.
   After running them, critically review the screenshots and fix what you find.
@@ -48,7 +53,7 @@ docker build -t awbb-fan . # production image
 
 ## Architecture
 
-See ADRs 0001 (Lit), 0002 (PHP + SQLite, Docker), 0003 (vertical slices, SOLID, YAGNI).
+See ADRs 0001 (Lit), 0002 (PHP + SQLite, Docker), 0003 (vertical slices, SOLID, YAGNI), and 0004 (UI design system).
 
 - `server/` — plain PHP 8.4, no Composer. `app.php` is the composition root
   (routes → slices). `src/Features/<Feature>/` holds one handler per endpoint;
@@ -58,8 +63,8 @@ See ADRs 0001 (Lit), 0002 (PHP + SQLite, Docker), 0003 (vertical slices, SOLID, 
 - `public/` — static files copied into the build; `.htaccess` routes `/api`,
   `/ics`, `/img` to `app.php` and everything else to the SPA.
 - `src/` — Lit custom elements in the light DOM, one per page
-  (`src/elements/*-page.ts`), shared templates in `templates.ts`, one global
-  stylesheet, FR/NL/EN in `i18n.ts`.
+  (`src/elements/*-page.ts`), shared templates in `templates.ts`, design
+  tokens in `tokens.css`, shared styles in `styles.css`, and FR/NL/EN in `i18n.ts`.
 - `public/logos/` — prebuilt 96 px WebP club logos + `manifest.json`, rebuilt
   weekly by CI; `public/sw.js` precaches them.
 - `e2e/` — Playwright specs; `compose.test.yaml` runs them against the real

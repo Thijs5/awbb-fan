@@ -33,6 +33,10 @@ back to the app.
 
 ## Development
 
+The [component gallery](http://localhost:5173/components) shows the app’s shared
+UI in light and dark mode using sample data. See [ADR 0004](docs/adr/0004-ui-design-system.md)
+for where components and tokens live and how to extend them.
+
 Requires Docker.
 
 ```sh

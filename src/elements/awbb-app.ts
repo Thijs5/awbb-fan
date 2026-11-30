@@ -1,8 +1,9 @@
-import { html } from "lit";
+import { html, type TemplateResult } from "lit";
+import { until } from "lit/directives/until.js";
 import { LANGS } from "../i18n";
 import { interceptLinks, setTitle } from "../router";
 import { favourites, lang, setLang, t, Watch } from "../store";
-import { icons } from "../templates";
+import { awaitData, icons } from "../templates";
 import { theme, toggleTheme } from "../theme";
 import { AppElement } from "./base";
 import "./club-logo";
@@ -16,6 +17,8 @@ import "./home-page";
 import "./search-page";
 
 export class AwbbApp extends AppElement {
+  private componentGallery?: Promise<TemplateResult>;
+
   constructor() {
     super();
     new Watch(this, [theme]);
@@ -30,6 +33,13 @@ export class AwbbApp extends AppElement {
     const path = location.pathname;
     const favs = favourites.get();
     let m: RegExpMatchArray | null;
+    if (path === "/components") {
+      this.componentGallery ??= import("./components-page").then(
+        () => html`<components-page></components-page>`,
+        () => html`${awaitData({ state: "error", notFound: false, retry: () => location.reload() }, () => "")}`,
+      );
+      return { section: "", el: until(this.componentGallery, awaitData({ state: "loading" }, () => html``)) };
+    }
     if (path === "/") return { section: "home", el: html`<home-page></home-page>` };
     if (path === "/search") return { section: "search", el: html`<search-page></search-page>` };
     if (path === "/clubs") return { section: "clubs", el: html`<clubs-page></clubs-page>` };

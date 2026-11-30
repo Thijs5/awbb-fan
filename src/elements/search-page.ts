@@ -3,7 +3,7 @@ import type { Club } from "../../shared/types";
 import { Data, api } from "../data";
 import { setTitle } from "../router";
 import { favourites, t } from "../store";
-import { awaitData, icons, logo, normalize, searchField } from "../templates";
+import { awaitData, clubRowLink, emptyState, icons, normalize, searchField } from "../templates";
 import { AppElement } from "./base";
 
 /** Quick lookup of clubs; teams are reached through their club (Teams tab). */
@@ -39,19 +39,13 @@ export class SearchPage extends AppElement {
     const found = [...byName, ...byTown].slice(0, 30);
     return found.length
       ? html`<ul class="list" data-testid="search-results">${found.map((c) => resultRow(c))}</ul>`
-      : html`<p class="empty">${t("noClubs")}</p>`;
+      : emptyState(t("noClubs"));
   }
 }
 
 function resultRow(club: Club) {
   return html`<li class="result-row">
-    <a href="/club/${club.id}" class="row" data-testid="search-result">
-      ${logo(club.id, club.logo, club.name, 36)}
-      <span class="row-text">
-        <span class="row-title">${club.name}</span>
-        <span class="row-sub">${[club.city, club.league === club.city ? "" : club.league].filter(Boolean).join(" · ")}</span>
-      </span>
-    </a>
+    ${clubRowLink(club, "search-result", nothing)}
     <a href="/club/${club.id}?view=teams" class="result-teams" data-testid="search-teams">${t("seeTeams")} ${icons.chevron()}</a>
   </li>`;
 }

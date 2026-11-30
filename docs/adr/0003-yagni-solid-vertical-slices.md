@@ -38,7 +38,8 @@ Infrastructure/  cache (SQLite), upstream client, clock, config
 
 Frontend (`src/`): one custom element per page (`club-page`, `team-page`,
 `series-page`, `match-page`, …) holds that page's data loading and rendering.
-Shared UI goes in `templates.ts` only once a second page needs it.
+Pages reuse shared UI templates and elements when the underlying behavior matches.
+[ADR 0004](0004-ui-design-system.md) defines the frontend reuse workflow.
 
 Rules:
 

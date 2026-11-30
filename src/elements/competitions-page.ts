@@ -3,7 +3,7 @@ import type { Series } from "../../shared/types";
 import { Data, api } from "../data";
 import { getParam, setParam, setTitle } from "../router";
 import { t } from "../store";
-import { awaitData, chips, icons, normalize, searchField } from "../templates";
+import { awaitData, chips, emptyState, linkedRow, normalize, searchField } from "../templates";
 import { AppElement } from "./base";
 
 const ORG_ORDER = ["National", "AWBB", "Bxl-BW", "Hainaut", "Liège", "Luxembourg", "Namur"];
@@ -52,20 +52,14 @@ export class CompetitionsPage extends AppElement {
       ${chips<string>(t("competitions"), org, [{ value: null, label: t("allProvinces") }, ...orgs.map((o) => ({ value: o, label: o }))], (v) =>
         setParam("org", v),
       )}
-      ${groups.length === 0 ? html`<p class="empty">${t("noSeries")}</p>` : ""}
+      ${groups.length === 0 ? emptyState(t("noSeries")) : ""}
       ${groups.map(
         (g) => html`<section class="group">
           <h2 class="group-title">${g.name}<span class="group-count">${g.items.length}</span></h2>
           <ul class="list">
             ${g.items.map(
               (s) => html`<li>
-                <a href="/series/${s.id}" class="row row-compact" data-testid="series-row">
-                  <span class="row-text">
-                    <span class="row-title">${s.name}</span>
-                    ${org ? "" : html`<span class="row-sub">${s.organization}</span>`}
-                  </span>
-                  ${icons.chevron()}
-                </a>
+                ${linkedRow({ href: `/series/${s.id}`, title: s.name, subtitle: org ? undefined : s.organization, compact: true, testId: "series-row" })}
               </li>`,
             )}
           </ul>

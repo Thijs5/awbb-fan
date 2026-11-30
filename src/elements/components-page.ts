@@ -1,0 +1,111 @@
+import { html, type TemplateResult } from "lit";
+import { belgianToday } from "../format";
+import { setTitle } from "../router";
+import { t } from "../store";
+import { teamResultList } from "../team-results";
+import {
+  awaitData, chips, clubHeading, clubRowLink, emptyState, favouriteAction, gameList, icons, kit,
+  linkedRow, logo, multiChips, searchField, segmented, standingsTable,
+} from "../templates";
+import { AppElement } from "./base";
+import { auderghem, games, runners, seriesId, standings } from "./component-examples";
+import "./calendar-feed";
+import "./components-page.css";
+
+const colours = ["bg", "surface", "ink", "muted", "accent", "win", "loss", "warn-bg"];
+const leagues = [{ value: "Bxl-BW", label: "Bxl-BW" }, { value: "Liège", label: "Liège" }];
+
+function section(id: string, title: string, examples: TemplateResult) {
+  return html`<section class="component-section" aria-labelledby=${id}>
+    <h2 class="group-title" id=${id}>${title}</h2>
+    ${examples}
+  </section>`;
+}
+
+export class ComponentsPage extends AppElement {
+  static properties = {
+    query: { state: true },
+    league: { state: true },
+    selected: { state: true },
+    view: { state: true },
+    favourite: { state: true },
+    limit: { state: true },
+    retrySucceeded: { state: true },
+  };
+
+  private query = "";
+  private league: string | null = null;
+  private selected: string[] = ["Bxl-BW"];
+  private view: "results" | "upcoming" = "results";
+  private favourite = false;
+  private limit = 2;
+  private retrySucceeded = false;
+
+  render() {
+    setTitle(t("componentGallery"));
+    const today = belgianToday();
+    const focus = { teamId: standings[0].teamId };
+    return html`<div class="page component-gallery">
+      <header>
+        <h1 class="page-title">${t("componentGallery")}</h1>
+        <p class="muted">${t("componentExamples")}</p>
+      </header>
+
+      ${section("foundations", t("componentFoundations"), html`
+        <ul class="component-swatches">
+          ${colours.map((name) => html`<li><span style=${`background: var(--${name})`}></span><code>--${name}</code></li>`)}
+        </ul>
+        <div class="component-inline">
+          ${logo(runners.id, runners.logo, runners.name, 36)}
+          ${logo(null, null, "AWBB", 36)}
+          ${kit("Bleu / Blanc")}
+          ${Object.values(icons).map((icon) => icon())}
+        </div>
+      `)}
+
+      ${section("controls", t("componentControls"), html`
+        ${searchField(this.query, t("searchClub"), (value) => (this.query = value))}
+        ${chips(t("league"), this.league, [{ value: null, label: t("allProvinces") }, ...leagues], (value) => (this.league = value))}
+        ${multiChips(t("clubs"), t("allProvinces"), this.selected, leagues, (value) => (this.selected = value))}
+        ${segmented(t("games"), this.view, [
+          { value: "results", label: t("results"), count: 1 },
+          { value: "upcoming", label: t("upcoming"), count: 2 },
+        ], (value) => (this.view = value))}
+        ${favouriteAction(this.favourite, () => (this.favourite = !this.favourite))}
+      `)}
+
+      ${section("directory", t("componentDirectory"), html`
+        ${clubHeading(runners, html`<h3>${runners.name}</h3>`, html`<p class="muted">${runners.city}</p>`)}
+        <ul class="list">
+          <li>${clubRowLink(runners, "component-club-row")}</li>
+          <li>${linkedRow({ href: `/series/${seriesId}`, title: "P3 Dames A", subtitle: runners.league, compact: true })}</li>
+        </ul>
+      `)}
+
+      ${section("game-cards", t("games"), html`
+        ${gameList({ games, focus, order: "asc", empty: t("noGames"), limit: this.limit, onMore: () => (this.limit = games.length) })}
+      `)}
+      ${section("compact-results", t("results"), html`
+        ${teamResultList([games[0], games[2]], focus.teamId, today, games.length, () => {})}
+      `)}
+      ${section("standings", t("standings"), html`${standingsTable(standings, focus)}`)}
+      ${section("calendar", t("componentCalendars"), html`
+        <calendar-feed .path=${`/ics/series/${seriesId}.ics`} .note=${t("calendarTextSeries")}></calendar-feed>
+        <calendar-feed .path=${`/ics/club/${auderghem.id}.ics`}></calendar-feed>
+      `)}
+      ${section("states", t("componentStates"), html`
+        ${awaitData({ state: "loading" }, () => "")}
+        ${emptyState(t("noClubs"))}
+        ${awaitData({ state: "error", notFound: true, retry: () => {} }, () => "")}
+        ${awaitData(
+          this.retrySucceeded
+            ? { state: "ready", data: auderghem }
+            : { state: "error", notFound: false, retry: () => (this.retrySucceeded = true) },
+          (club) => html`<ul class="list"><li>${clubRowLink(club, "component-retry-result")}</li></ul>`,
+        )}
+      `)}
+    </div>`;
+  }
+}
+
+customElements.define("components-page", ComponentsPage);

@@ -1,12 +1,12 @@
 import { html, nothing } from "lit";
-import type { ClubDetail, Game } from "../../shared/types";
+import type { ClubDetail } from "../../shared/types";
 import { Data, api } from "../data";
-import { belgianToday, teamLabel } from "../format";
+import { splitGames, teamLabel } from "../format";
 import { getParam, setParam, setTitle } from "../router";
 import { isFavourite, t, toggleFavourite } from "../store";
-import { awaitData, calendarCard, gameList, icons, logo, multiChips, segmented } from "../templates";
+import { awaitData, clubHeading, favouriteAction, gameList, linkedRow, multiChips, segmented } from "../templates";
 import { AppElement } from "./base";
-import { copyLink } from "./copy";
+import "./calendar-feed";
 
 type View = "upcoming" | "results" | "teams";
 const PAGE = 30;
@@ -15,12 +15,10 @@ export class ClubPage extends AppElement {
   static properties = {
     clubId: { type: Number, attribute: "club-id" },
     limit: { state: true },
-    copied: { state: true },
   };
 
   clubId = 0;
   limit = PAGE;
-  copied = false;
   private data = new Data<ClubDetail>(this);
 
   render() {
@@ -54,10 +52,7 @@ export class ClubPage extends AppElement {
     const ids = selected.map((x) => x.id);
     const filtered = ids.length ? games.filter((g) => ids.includes(g.home.teamId) || ids.includes(g.away.teamId)) : games;
 
-    const today = belgianToday();
-    const isResult = (g: Game) => g.status === "played" || g.date < today;
-    const results = filtered.filter(isResult);
-    const upcoming = filtered.filter((g) => !isResult(g));
+    const { results, upcoming } = splitGames(filtered);
     const viewParam = getParam("view");
     const view: View =
       viewParam === "results" || viewParam === "upcoming" || viewParam === "teams" ? viewParam : upcoming.length ? "upcoming" : "results";
@@ -66,20 +61,9 @@ export class ClubPage extends AppElement {
     const more = () => (this.limit += PAGE);
 
     return html`
-      <header class="club-head">
-        ${logo(club.id, club.logo, club.name, 64)}
-        <div class="club-head-text">
-          <h1>${club.name}</h1>
-          <p class="muted">${club.city}${club.league ? html` · ${t("league")}: <a class="link-quiet" href="/clubs?league=${encodeURIComponent(club.league)}">${club.league}</a>` : nothing}</p>
-        </div>
-      </header>
+      ${clubHeading(club, html`<h1>${club.name}</h1>`, html`<p class="muted">${club.city}${club.league ? html` · ${t("league")}: <a class="link-quiet" href="/clubs?league=${encodeURIComponent(club.league)}">${club.league}</a>` : nothing}</p>`)}
 
-      <div class="club-actions">
-        ${isFav
-          ? html`<span class="fav-badge" data-testid="fav-badge">${icons.star(true)} ${t("isFavourite")}</span>
-              <button class="link-button" @click=${() => toggleFavourite(club.id)} data-testid="remove-favourite">${t("removeFavourite")}</button>`
-          : html`<button class="button" @click=${() => toggleFavourite(club.id)} data-testid="set-favourite">${icons.star()} ${t("setFavourite")}</button>`}
-      </div>
+      ${favouriteAction(isFav, () => toggleFavourite(club.id))}
 
       ${teams.length > 1 && view !== "teams"
         ? multiChips<number>(t("team"), t("allTeams"), ids, teams.map((x) => ({ value: x.id, label: x.label })), (v) => {
@@ -112,45 +96,34 @@ export class ClubPage extends AppElement {
         ? html`<ul class="list" data-testid="team-list">
             ${teams.map(
               (x) => html`<li>
-                <a href="/team/${x.id}" class="row row-compact" data-testid="team-row">
-                  <span class="row-text">
-                    <span class="row-title">${x.label} <span class="row-title-quiet">· ${x.full}</span></span>
-                    <span class="row-sub"
-                      >${[...x.series.values()]
-                        .sort((a, b) => b.games - a.games) // league first, friendlies last
-                        .map((s) => s.name)
-                        .join(" · ")}</span
-                    >
-                  </span>
-                  ${icons.chevron()}
-                </a>
+                ${linkedRow({
+                  href: `/team/${x.id}`,
+                  title: html`${x.label} <span class="row-title-quiet">· ${x.full}</span>`,
+                  subtitle: [...x.series.values()]
+                    .sort((a, b) => b.games - a.games) // league first, friendlies last
+                    .map((s) => s.name)
+                    .join(" · "),
+                  compact: true,
+                  testId: "team-row",
+                })}
               </li>`,
             )}
           </ul>`
         : nothing}
 
-      ${calendarCard(
-        selected.length === 1
+      <calendar-feed
+        .path=${selected.length === 1
           ? `/ics/team/${selected[0].id}.ics`
           : selected.length
             ? `/ics/club/${club.id}.ics?teams=${[...ids].sort((a, b) => a - b).join(",")}`
-            : `/ics/club/${club.id}.ics`,
-        selected.length === 1
+            : `/ics/club/${club.id}.ics`}
+        .note=${selected.length === 1
           ? t("calendarTextTeam", { team: selected[0].full })
           : selected.length
             ? t("calendarTextTeam", { team: selected.map((x) => x.label).join(", ") })
-            : null,
-        this.copied,
-        (url) => this.copy(url),
-      )}
+            : null}
+      ></calendar-feed>
     `;
-  }
-
-  private async copy(url: string) {
-    if (await copyLink(url)) {
-      this.copied = true;
-      setTimeout(() => (this.copied = false), 2500);
-    }
   }
 }
 
