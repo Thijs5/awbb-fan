@@ -1,0 +1,78 @@
+import { html } from "lit";
+import type { Series } from "../../shared/types";
+import { Data, api } from "../data";
+import { getParam, setParam, setTitle } from "../router";
+import { t } from "../store";
+import { awaitData, chips, icons, normalize, searchField } from "../templates";
+import { AppElement } from "./base";
+
+const ORG_ORDER = ["National", "AWBB", "Bxl-BW", "Hainaut", "Liège", "Luxembourg", "Namur"];
+
+export class CompetitionsPage extends AppElement {
+  static properties = { query: { state: true } };
+
+  query = "";
+  private data = new Data<Series[]>(this);
+
+  render() {
+    setTitle(t("competitions"));
+    return html`<div class="page">
+      <h1 class="page-title">${t("competitions")}</h1>
+      ${awaitData(this.data.use(api.seriesList), (list) => this.browser(list))}
+    </div>`;
+  }
+
+  private browser(list: Series[]) {
+    const org = getParam("org");
+    const orgs = [...new Set(list.map((s) => s.organization))].sort((a, b) => {
+      const ia = ORG_ORDER.indexOf(a);
+      const ib = ORG_ORDER.indexOf(b);
+      return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) || a.localeCompare(b);
+    });
+    const q = normalize(this.query.trim());
+    const map = new Map<string, Series[]>();
+    for (const s of list) {
+      if (org && s.organization !== org) continue;
+      if (q && !normalize(`${s.name} ${s.shortName} ${s.competition}`).includes(q)) continue;
+      const key = s.competition || "—";
+      map.set(key, [...(map.get(key) ?? []), s]);
+    }
+    const groups = [...map.entries()]
+      .map(([name, items]) => ({
+        name,
+        order: Math.min(...items.map((i) => i.competitionOrder)),
+        items: items.sort(
+          (a, b) => a.divisionOrder - b.divisionOrder || a.order - b.order || a.name.localeCompare(b.name, "fr", { numeric: true }),
+        ),
+      }))
+      .sort((a, b) => a.order - b.order || a.name.localeCompare(b.name, "fr"));
+
+    return html`
+      ${searchField(this.query, t("searchSeries"), (v) => (this.query = v))}
+      ${chips<string>(t("competitions"), org, [{ value: null, label: t("allProvinces") }, ...orgs.map((o) => ({ value: o, label: o }))], (v) =>
+        setParam("org", v),
+      )}
+      ${groups.length === 0 ? html`<p class="empty">${t("noSeries")}</p>` : ""}
+      ${groups.map(
+        (g) => html`<section class="group">
+          <h2 class="group-title">${g.name}<span class="group-count">${g.items.length}</span></h2>
+          <ul class="list">
+            ${g.items.map(
+              (s) => html`<li>
+                <a href="/series/${s.id}" class="row row-compact" data-testid="series-row">
+                  <span class="row-text">
+                    <span class="row-title">${s.name}</span>
+                    ${org ? "" : html`<span class="row-sub">${s.organization}</span>`}
+                  </span>
+                  ${icons.chevron()}
+                </a>
+              </li>`,
+            )}
+          </ul>
+        </section>`,
+      )}
+    `;
+  }
+}
+
+customElements.define("competitions-page", CompetitionsPage);

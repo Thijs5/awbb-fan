@@ -1,0 +1,75 @@
+import { html } from "lit";
+import { LANGS } from "../i18n";
+import { interceptLinks, setTitle } from "../router";
+import { favourite, lang, setLang, t } from "../store";
+import { icons } from "../templates";
+import { AppElement } from "./base";
+import "./club-logo";
+import "./club-page";
+import "./clubs-page";
+import "./competitions-page";
+import "./series-page";
+
+export class AwbbApp extends AppElement {
+  connectedCallback() {
+    super.connectedCallback();
+    interceptLinks(this);
+  }
+
+  private page() {
+    const path = location.pathname;
+    const fav = favourite.get();
+    let m: RegExpMatchArray | null;
+    if (path === "/") {
+      return fav
+        ? { section: "home", el: html`<club-page club-id=${fav}></club-page>` }
+        : { section: "home", el: html`<clubs-page intro></clubs-page>` };
+    }
+    if (path === "/clubs") return { section: "clubs", el: html`<clubs-page></clubs-page>` };
+    if ((m = path.match(/^\/club\/(\d+)$/))) {
+      return { section: Number(m[1]) === fav ? "home" : "clubs", el: html`<club-page club-id=${m[1]}></club-page>` };
+    }
+    if (path === "/competitions") return { section: "competitions", el: html`<competitions-page></competitions-page>` };
+    if ((m = path.match(/^\/series\/(\d+)$/))) return { section: "competitions", el: html`<series-page series-id=${m[1]}></series-page>` };
+    setTitle(null);
+    return {
+      section: "",
+      el: html`<div class="page state"><p>${t("notFound")}</p><a class="button" href="/">${t("backHome")}</a></div>`,
+    };
+  }
+
+  render() {
+    const { section, el } = this.page();
+    const nav = [
+      { key: "home", href: "/", label: t("myClub"), icon: icons.home() },
+      { key: "clubs", href: "/clubs", label: t("clubs"), icon: icons.clubs() },
+      { key: "competitions", href: "/competitions", label: t("competitions"), icon: icons.trophy() },
+    ];
+    const current = lang.get();
+    const navLink = (n: (typeof nav)[number], withIcon: boolean) =>
+      html`<a href=${n.href} class=${section === n.key ? "is-active" : ""} aria-current=${section === n.key ? "page" : "false"}
+        >${withIcon ? n.icon : ""}${withIcon ? html`<span>${n.label}</span>` : n.label}</a
+      >`;
+
+    return html`
+      <header class="topbar">
+        <div class="topbar-inner">
+          <a href="/" class="brand" aria-label="awbb-fan">${icons.ball()}<span>awbb<span class="brand-dot">·</span>fan</span></a>
+          <nav class="topnav" aria-label="Navigation">${nav.map((n) => navLink(n, false))}</nav>
+          <div class="lang" role="group" aria-label=${t("language")}>
+            ${LANGS.map(
+              (l) => html`<button class=${l === current ? "is-active" : ""} aria-pressed=${l === current ? "true" : "false"} @click=${() => setLang(l)}>
+                ${l.toUpperCase()}
+              </button>`,
+            )}
+          </div>
+        </div>
+      </header>
+      <main id="main">${el}</main>
+      <footer class="footer"><p>${t("footer")}</p></footer>
+      <nav class="tabbar" aria-label="Navigation">${nav.map((n) => navLink(n, true))}</nav>
+    `;
+  }
+}
+
+customElements.define("awbb-app", AwbbApp);

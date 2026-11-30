@@ -1,0 +1,60 @@
+import { LOCALES, type Lang } from "./i18n";
+
+/** Today's date in Belgium as YYYY-MM-DD. */
+export function belgianToday(now = new Date()): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Brussels" }).format(now);
+}
+
+const asUtc = (date: string) => new Date(date + "T12:00:00Z");
+
+export function addDays(date: string, n: number): string {
+  const d = asUtc(date);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+
+function cap(s: string) {
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+/** "Samedi 6 décembre", with "Aujourd'hui"/"Demain" where relevant. */
+export function dayHeading(date: string, lang: Lang, words: { today: string; tomorrow: string }, today = belgianToday()) {
+  const sameYear = date.slice(0, 4) === today.slice(0, 4);
+  const full = new Intl.DateTimeFormat(LOCALES[lang], {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: sameYear ? undefined : "numeric",
+    timeZone: "UTC",
+  }).format(asUtc(date));
+  if (date === today) return `${words.today} · ${full}`;
+  if (date === addDays(today, 1)) return `${words.tomorrow} · ${full}`;
+  return cap(full);
+}
+
+/** Compact "sa 6/12". */
+export function shortDate(date: string, lang: Lang) {
+  const d = asUtc(date);
+  const wd = new Intl.DateTimeFormat(LOCALES[lang], { weekday: "short", timeZone: "UTC" }).format(d).replace(".", "");
+  return `${wd} ${d.getUTCDate()}/${d.getUTCMonth() + 1}`;
+}
+
+export function initials(name: string): string {
+  const words = name
+    .replace(/[^\p{L}\p{N}\s-]/gu, " ")
+    .split(/[\s-]+/)
+    .filter(Boolean);
+  if (!words.length) return "?";
+  const first = words[0];
+  if (first.length >= 2 && first === first.toUpperCase() && /\p{L}/u.test(first)) return first.slice(0, 3);
+  return (words[0][0] + (words[1]?.[0] ?? "")).toUpperCase();
+}
+
+/** Short team label for filter chips: "P3D CRBB The Runners B" → "P3D B". */
+export function teamLabel(full: string, clubName: string): string {
+  const parts = full.trim().split(/\s+/);
+  const category = parts[0] ?? full;
+  const last = parts[parts.length - 1];
+  const suffix = parts.length > 1 && /^[A-Z]$/.test(last) ? " " + last : "";
+  return category === clubName.split(/\s+/)[0] ? full : category + suffix;
+}

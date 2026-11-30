@@ -1,0 +1,26 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "awbb-fan",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-11-01",
+  "assets": {
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*", "/ics/*", "/img/*"]
+  },
+  "observability": { "enabled": true },
+  "vars": {
+    "AWBB_ORIGIN": "https://www.awbb.be",
+    "AWBB_IMG_ORIGIN": "https://gestion.awbb.be/lms_league_ws/public/img",
+    "IMG_RESIZER": "https://wsrv.nl/"
+  },
+  "env": {
+    // Used by the e2e tests: all upstream calls go to the local fixture server.
+    "e2e": {
+      "vars": {
+        "AWBB_ORIGIN": "http://127.0.0.1:8790",
+        "AWBB_IMG_ORIGIN": "http://127.0.0.1:8790/img",
+        "IMG_RESIZER": ""
+      }
+    }
+  }
+}
