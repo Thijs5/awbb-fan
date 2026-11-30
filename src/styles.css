@@ -1,13 +1,13 @@
 /* awbb-fan — phone first. */
 
 :root {
-  --bg: #f4f1ea;
+  --bg: #f5f5f5;
   --surface: #ffffff;
-  --surface-2: #faf8f4;
+  --surface-2: #fafafa;
   --ink: #17181b;
   --muted: #676a70;
-  --line: #e2ddd2;
-  --line-strong: #cfc8ba;
+  --line: #dedfe1;
+  --line-strong: #caced2;
   --accent: #c8501d;
   --accent-hover: #ad4416;
   --accent-ink: #ffffff;
@@ -32,32 +32,30 @@
   color-scheme: light;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --bg: #131416;
-    --surface: #1c1e21;
-    --surface-2: #181a1c;
-    --ink: #edebe6;
-    --muted: #9b9ea4;
-    --line: #2b2e32;
-    --line-strong: #3a3e43;
-    --accent: #ec7a45;
-    --accent-hover: #f28d5d;
-    --accent-ink: #1b0f08;
-    --accent-soft: #3a2419;
-    --ours: #2a1f19;
-    --warn-bg: #3b2c12;
-    --warn-ink: #f2c879;
-    --win: #5cbf85;
-    --loss: #e57b64;
-    --draw: #8d9096;
-    --ball-lines: #5a230b;
-    --hover: rgba(255, 255, 255, 0.045);
-    --press: rgba(255, 255, 255, 0.08);
-    --focus: #79a8ff;
-    --shadow: none;
-    color-scheme: dark;
-  }
+:root[data-theme="dark"] {
+  --bg: #131416;
+  --surface: #1c1e21;
+  --surface-2: #181a1c;
+  --ink: #edebe6;
+  --muted: #9b9ea4;
+  --line: #2b2e32;
+  --line-strong: #3a3e43;
+  --accent: #ec7a45;
+  --accent-hover: #f28d5d;
+  --accent-ink: #1b0f08;
+  --accent-soft: #3a2419;
+  --ours: #2a1f19;
+  --warn-bg: #3b2c12;
+  --warn-ink: #f2c879;
+  --win: #5cbf85;
+  --loss: #e57b64;
+  --draw: #8d9096;
+  --ball-lines: #5a230b;
+  --hover: rgba(255, 255, 255, 0.045);
+  --press: rgba(255, 255, 255, 0.08);
+  --focus: #79a8ff;
+  --shadow: none;
+  color-scheme: dark;
 }
 
 * {
@@ -129,7 +127,7 @@ h3 {
   padding: 0 var(--gutter);
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 8px;
 }
 
 .brand {
@@ -143,9 +141,8 @@ h3 {
   letter-spacing: 0.01em;
 }
 .brand-logo {
-  height: 32px;
-  width: auto;
   display: block;
+  border-radius: 4px;
 }
 .brand-fan {
   font-family: var(--font-display);
@@ -377,12 +374,10 @@ main {
   object-fit: contain;
   border-radius: 6px;
 }
-@media (prefers-color-scheme: dark) {
-  /* Club logos are drawn for white paper; give them a consistent light tile. */
-  :root:not([data-theme="light"]) img.logo {
-    background: #f4f1ea;
-    padding: 2px;
-  }
+/* Many club logos use dark outlines and need a light tile in dark mode. */
+:root[data-theme="dark"] img.logo {
+  background: #f5f5f5;
+  padding: 2px;
 }
 .logo-initials {
   display: inline-flex;
@@ -1304,10 +1299,14 @@ club-logo {
   color: var(--muted);
 }
 
-/* ---------- header search ---------- */
+/* ---------- header controls ---------- */
 
 .search-button {
   margin-left: auto;
+}
+.search-button,
+.theme-button {
+  flex: none;
   width: 40px;
   height: 40px;
   display: inline-flex;
@@ -1316,11 +1315,17 @@ club-logo {
   border-radius: 10px;
   color: var(--muted);
 }
+.theme-button {
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
 .search-button.is-active {
   color: var(--accent);
 }
 @media (hover: hover) {
-  .search-button:hover {
+  .search-button:hover,
+  .theme-button:hover {
     color: var(--ink);
     background: var(--hover);
   }

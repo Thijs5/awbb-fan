@@ -1,8 +1,9 @@
 import { html } from "lit";
 import { LANGS } from "../i18n";
 import { interceptLinks, setTitle } from "../router";
-import { favourites, lang, setLang, t } from "../store";
+import { favourites, lang, setLang, t, Watch } from "../store";
 import { icons } from "../templates";
+import { theme, toggleTheme } from "../theme";
 import { AppElement } from "./base";
 import "./club-logo";
 import "./club-page";
@@ -15,6 +16,11 @@ import "./home-page";
 import "./search-page";
 
 export class AwbbApp extends AppElement {
+  constructor() {
+    super();
+    new Watch(this, [theme]);
+  }
+
   connectedCallback() {
     super.connectedCallback();
     interceptLinks(this);
@@ -51,6 +57,7 @@ export class AwbbApp extends AppElement {
       { key: "competitions", href: "/competitions", label: t("competitions"), icon: icons.trophy() },
     ];
     const current = lang.get();
+    const dark = theme.get() === "dark";
     const navLink = (n: (typeof nav)[number], withIcon: boolean) =>
       html`<a href=${n.href} class=${section === n.key ? "is-active" : ""} aria-current=${section === n.key ? "page" : "false"}
         >${withIcon ? n.icon : ""}${withIcon ? html`<span>${n.label}</span>` : n.label}</a
@@ -60,12 +67,16 @@ export class AwbbApp extends AppElement {
       <header class="topbar">
         <div class="topbar-inner">
           <a href="/" class="brand" aria-label="awbb-fan"
-            ><img class="brand-logo" src="/brand/awbb-logo.webp" alt="" width="52" height="32" /><span class="brand-fan">fan</span></a
+            ><img class="brand-logo" src="/brand/awbb-standard.webp" alt="" width="63" height="34" /><span class="brand-fan">fan</span></a
           >
           <nav class="topnav" aria-label="Navigation">${nav.map((n) => navLink(n, false))}</nav>
           <a href="/search" class=${"search-button" + (section === "search" ? " is-active" : "")} aria-current=${section === "search" ? "page" : "false"} aria-label=${t("search")} title=${t("search")} data-testid="search-button"
             >${icons.search()}</a
           >
+          <button type="button" class="theme-button" aria-label=${t("darkMode")} aria-pressed=${dark}
+            title=${t(dark ? "switchToLight" : "switchToDark")} @click=${toggleTheme}>
+            ${dark ? icons.sun() : icons.moon()}
+          </button>
           <div class="lang" role="group" aria-label=${t("language")}>
             ${LANGS.map(
               (l) => html`<button class=${l === current ? "is-active" : ""} aria-pressed=${l === current ? "true" : "false"} @click=${() => setLang(l)}>

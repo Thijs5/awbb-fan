@@ -4,8 +4,21 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="description" content="Matchs, scores, classements et calendriers des clubs de basket AWBB. Application non officielle." />
-    <meta name="theme-color" content="#f4f1ea" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#141517" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#f5f5f5" data-theme="light" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#131416" data-theme="dark" media="(prefers-color-scheme: dark)" />
+    <script>
+      const root = document.documentElement;
+      let savedTheme;
+      try {
+        savedTheme = localStorage.getItem("theme");
+      } catch {}
+      if (savedTheme === "light" || savedTheme === "dark") {
+        root.dataset.theme = savedTheme;
+        root.dataset.themeOverride = "";
+      } else {
+        root.dataset.theme = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+      }
+    </script>
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
