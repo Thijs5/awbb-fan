@@ -86,6 +86,19 @@ export function chips<T>(label: string, value: T | null, options: Option<T | nul
   </div>`;
 }
 
+/** Toggle chips: any number can be on; the "all" chip clears the selection. */
+export function multiChips<T>(label: string, allLabel: string, selected: T[], options: Option<T>[], onChange: (v: T[]) => void) {
+  const toggle = (v: T) => onChange(selected.includes(v) ? selected.filter((x) => x !== v) : [...selected, v]);
+  const none = selected.length === 0;
+  return html`<div class="chips" role="group" aria-label=${label}>
+    <button class=${"chip" + (none ? " is-active" : "")} aria-pressed=${none ? "true" : "false"} @click=${() => onChange([])}>${allLabel}</button>
+    ${options.map((o) => {
+      const on = selected.includes(o.value);
+      return html`<button class=${"chip" + (on ? " is-active" : "")} aria-pressed=${on ? "true" : "false"} @click=${() => toggle(o.value)}>${o.label}</button>`;
+    })}
+  </div>`;
+}
+
 export function searchField(value: string, placeholder: string, onInput: (v: string) => void) {
   return html`<label class="search">
     ${icons.search()}

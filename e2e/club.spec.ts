@@ -86,6 +86,43 @@ test.describe("favourite club", () => {
     }
   });
 
+  test("several teams can be selected at once", async ({ page }, info) => {
+    await page.goto("/");
+    const upcoming = async () => Number(await page.getByRole("tab", { name: /À venir/ }).locator(".count").textContent());
+    const chip = (name: string) => page.getByRole("button", { name, exact: true });
+
+    await chip("P3D B").click();
+    await expect(chip("P3D B")).toHaveAttribute("aria-pressed", "true");
+    const one = await upcoming();
+
+    await chip("P2H A").click();
+    await expect(chip("P3D B")).toHaveAttribute("aria-pressed", "true");
+    await expect(chip("P2H A")).toHaveAttribute("aria-pressed", "true");
+    await expect(chip("Toutes")).toHaveAttribute("aria-pressed", "false");
+    await expect(page).toHaveURL(/team=\d+(%2C|,)\d+/);
+    await expect.poll(upcoming).toBeGreaterThan(one);
+    // one calendar for exactly these teams
+    await expect(page.getByTestId("subscribe")).toHaveAttribute(
+      "href",
+      new RegExp(`^webcal://.+/ics/club/${CLUB}\\.ics\\?teams=\\d+,\\d+&lang=fr$`),
+    );
+    await expect(page.getByTestId("subscribe")).toHaveAttribute("href", new RegExp(`${TEAM}`));
+    await shot(page, info, "13c-club-multi-team", { fullPage: false });
+
+    // the selection survives a reload (shareable link)
+    await page.reload();
+    await expect(chip("P2H A")).toHaveAttribute("aria-pressed", "true");
+    await expect(chip("P3D B")).toHaveAttribute("aria-pressed", "true");
+
+    // tapping a selected team removes it; "Toutes" clears everything
+    await chip("P3D B").click();
+    await expect(chip("P3D B")).toHaveAttribute("aria-pressed", "false");
+    await expect(page.getByTestId("subscribe")).toHaveAttribute("href", /\/ics\/team\/\d+\.ics\?lang=fr$/);
+    await chip("Toutes").click();
+    await expect(page).not.toHaveURL(/team=/);
+    await expect(chip("Toutes")).toHaveAttribute("aria-pressed", "true");
+  });
+
   test("calendar card", async ({ page, context }, info) => {
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
     await page.goto("/");

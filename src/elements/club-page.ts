@@ -4,7 +4,7 @@ import { Data, api } from "../data";
 import { belgianToday, teamLabel } from "../format";
 import { getParam, setParam, setTitle } from "../router";
 import { favourite, setFavourite, t } from "../store";
-import { awaitData, calendarCard, chips, gameList, icons, logo, segmented } from "../templates";
+import { awaitData, calendarCard, gameList, icons, logo, multiChips, segmented } from "../templates";
 import { AppElement } from "./base";
 import { copyLink } from "./copy";
 
@@ -48,9 +48,11 @@ export class ClubPage extends AppElement {
   private view(detail: ClubDetail) {
     const { club, games } = detail;
     const teams = this.teams(detail);
-    const teamParam = getParam("team");
-    const team = teams.find((x) => String(x.id) === teamParam) ?? null;
-    const filtered = team ? games.filter((g) => g.home.teamId === team.id || g.away.teamId === team.id) : games;
+    // ?team=52694 or ?team=52694,51626 — any number of teams
+    const wanted = (getParam("team") ?? "").split(",");
+    const selected = teams.filter((x) => wanted.includes(String(x.id)));
+    const ids = selected.map((x) => x.id);
+    const filtered = ids.length ? games.filter((g) => ids.includes(g.home.teamId) || ids.includes(g.away.teamId)) : games;
 
     const today = belgianToday();
     const isResult = (g: Game) => g.status === "played" || g.date < today;
@@ -80,9 +82,9 @@ export class ClubPage extends AppElement {
       </div>
 
       ${teams.length > 1 && view !== "teams"
-        ? chips<number>(t("team"), team?.id ?? null, [{ value: null, label: t("allTeams") }, ...teams.map((x) => ({ value: x.id, label: x.label }))], (v) => {
+        ? multiChips<number>(t("team"), t("allTeams"), ids, teams.map((x) => ({ value: x.id, label: x.label })), (v) => {
             this.limit = PAGE;
-            setParam("team", v === null ? null : String(v));
+            setParam("team", v.length ? [...v].sort((a, b) => a - b).join(",") : null);
           })
         : nothing}
 
@@ -128,8 +130,16 @@ export class ClubPage extends AppElement {
         : nothing}
 
       ${calendarCard(
-        team ? `/ics/team/${team.id}.ics` : `/ics/club/${club.id}.ics`,
-        team ? t("calendarTextTeam", { team: team.full }) : null,
+        selected.length === 1
+          ? `/ics/team/${selected[0].id}.ics`
+          : selected.length
+            ? `/ics/club/${club.id}.ics?teams=${[...ids].sort((a, b) => a - b).join(",")}`
+            : `/ics/club/${club.id}.ics`,
+        selected.length === 1
+          ? t("calendarTextTeam", { team: selected[0].full })
+          : selected.length
+            ? t("calendarTextTeam", { team: selected.map((x) => x.label).join(", ") })
+            : null,
         this.copied,
         (url) => this.copy(url),
       )}
