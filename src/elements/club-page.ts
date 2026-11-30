@@ -68,7 +68,7 @@ export class ClubPage extends AppElement {
         ${logo(club.id, club.logo, club.name, 64)}
         <div class="club-head-text">
           <h1>${club.name}</h1>
-          <p class="muted">${[club.city, club.province].filter(Boolean).join(" · ")}</p>
+          <p class="muted">${club.city}${club.league ? html` · ${t("league")}: <a class="link-quiet" href="/clubs?league=${encodeURIComponent(club.league)}">${club.league}</a>` : nothing}</p>
         </div>
       </header>
 

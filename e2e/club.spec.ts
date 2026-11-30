@@ -21,10 +21,15 @@ test.describe("first visit (no favourite)", () => {
     await expect(page.getByRole("heading", { name: "CRBB The Runners" })).toBeVisible();
   });
 
-  test("filters clubs by province", async ({ page }, info) => {
+  test("filters clubs by the league they play in", async ({ page }, info) => {
     await page.goto("/clubs");
     await page.getByRole("button", { name: "Liège" }).click();
-    await expect(page).toHaveURL(/province=Li%C3%A8ge/);
+    await expect(page).toHaveURL(/league=Li%C3%A8ge/);
+    // Orp-Jauche's address is in Brabant wallon, but it plays in Liège
+    await page.getByRole("searchbox").fill("jauche");
+    await expect(page.getByTestId("club-row")).toHaveCount(1);
+    await expect(page.getByTestId("club-row")).toContainText("Orp-Jauche · Liège");
+    await page.getByRole("searchbox").fill("");
     await expect(page.getByTestId("club-row").first()).toBeVisible();
     await shot(page, info, "03-clubs-province", { fullPage: false });
   });

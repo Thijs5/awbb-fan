@@ -29,7 +29,23 @@ return [
     },
     'tidies lowercase place names' => function () {
         same('Bruxelles (Forest)', Mapper::tidyPlace('Bruxelles (forest)'));
-        same('Péronnes-lez-binche', Mapper::tidyPlace('Péronnes-lez-binche'));
+        same('Péronnes-lez-Binche', Mapper::tidyPlace('Péronnes-lez-binche'));
+        same('Orp-Jauche', Mapper::tidyPlace('Orp-jauche'));
+        same('Gilly (Charleroi)', Mapper::tidyPlace('Gilly (charleroi)'));
+        same('Braine-le-Comte', Mapper::tidyPlace('braine-le-comte'));
+    },
+    'a club plays in its committee, not its address province' => function () {
+        $orp = ['id' => 1298, 'name' => 'Orp Jauche', 'city' => 'Orp-jauche', 'province' => 'Bruxelles-Brabant-Wallon',
+            'organizations_array' => [['id' => 3, 'short_name' => 'Liège'], ['id' => 6, 'short_name' => 'AWBB']],
+            'bank_account_number' => 'BE00 0000', 'email' => 'x@example.com'];
+        $club = Mapper::toClub($orp);
+        same('Liège', $club['league']);
+        same('Bruxelles-Brabant-Wallon', $club['province']);
+        same('Orp-Jauche', $club['city']);
+        check(!str_contains(json_encode($club), 'BE00') && !str_contains(json_encode($club), 'example.com'), 'private field leaked');
+        same('National', Mapper::clubLeague(['organizations_array' => [['short_name' => 'National'], ['short_name' => 'AWBB']]]));
+        same('Hainaut', Mapper::clubLeague(['organizations_array' => [['short_name' => 'National'], ['short_name' => 'Hainaut']]]));
+        same('Namur', Mapper::clubLeague(['province' => 'Namur']));
     },
     'only accepts upload paths as logos' => function () {
         same('/img/uploads/club1/a.png', Mapper::logoPath('/uploads/club1/a.png'));

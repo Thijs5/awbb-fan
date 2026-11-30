@@ -26,10 +26,43 @@ final class Mapper
         return is_numeric($v) ? $v + 0 : null;
     }
 
-    /** "Bruxelles (forest)" → "Bruxelles (Forest)". */
+    /** Words that stay lowercase inside place names ("Péronnes-lez-Binche"). */
+    private const PLACE_CONNECTORS = ['lez', 'les', 'lès', 'sur', 'sous', 'en', 'de', 'des', 'du', 'la', 'le', 'aux', 'au', 'et', 'op', 'aan', 'ter', 'ten', 'bij'];
+
+    /** "Bruxelles (forest)" → "Bruxelles (Forest)", "Orp-jauche" → "Orp-Jauche". */
     public static function tidyPlace(string $s): string
     {
-        return (string) preg_replace_callback('/(^|[\s(])(\p{Ll})/u', fn ($m) => $m[1] . mb_strtoupper($m[2]), $s);
+        return (string) preg_replace_callback(
+            "/(^|[\\s(-])(\\p{Ll}[\\p{L}']*)/u",
+            fn ($m) => $m[1] . ($m[1] !== '' && in_array($m[2], self::PLACE_CONNECTORS, true) ? $m[2] : mb_strtoupper(mb_substr($m[2], 0, 1)) . mb_substr($m[2], 1)),
+            $s,
+        );
+    }
+
+    /**
+     * The league a club plays in: its provincial committee (which is not always
+     * the province of its address — Orp-Jauche is in Brabant wallon but plays in
+     * Liège), else "National", else the address province.
+     */
+    public static function clubLeague(array $c): string
+    {
+        $names = array_map(fn ($o) => self::str($o['short_name'] ?? $o['name'] ?? null), $c['organizations_array'] ?? []);
+        $names = array_values(array_filter($names, fn ($n) => $n !== '' && $n !== 'AWBB'));
+        $provincial = array_values(array_filter($names, fn ($n) => $n !== 'National'));
+        return $provincial[0] ?? $names[0] ?? self::str($c['province'] ?? null);
+    }
+
+    public static function toClub(array $c): array
+    {
+        return [
+            'id' => (int) $c['id'],
+            'ref' => self::num($c['reference'] ?? null),
+            'name' => self::str($c['name'] ?? null),
+            'city' => self::tidyPlace(self::str($c['city'] ?? null)),
+            'province' => self::str($c['province'] ?? null),
+            'league' => self::clubLeague($c),
+            'logo' => self::logoPath($c['logo_img_url'] ?? null),
+        ];
     }
 
     public static function logoPath(mixed $path): ?string

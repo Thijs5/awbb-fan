@@ -7,6 +7,8 @@ import { awaitData, chips, icons, logo, normalize, searchField } from "../templa
 import { AppElement } from "./base";
 
 const LIMIT = 60;
+const LEAGUE_ORDER = ["Bxl-BW", "Hainaut", "Liège", "Luxembourg", "Namur", "National"];
+const leagueOrder = (l: string) => (LEAGUE_ORDER.includes(l) ? LEAGUE_ORDER.indexOf(l) : 99);
 
 export class ClubsPage extends AppElement {
   static properties = {
@@ -29,23 +31,22 @@ export class ClubsPage extends AppElement {
   }
 
   private list(clubs: Club[]) {
-    const province = getParam("province");
-    const provinces = [...new Set(clubs.map((c) => c.province).filter(Boolean))].sort(
-      (a, b) => Number(a === "Autre") - Number(b === "Autre") || a.localeCompare(b, "fr"),
-    );
+    // Filter on the league clubs play in, not their address: Orp-Jauche (Brabant wallon) plays in Liège.
+    const league = getParam("league");
+    const leagues = [...new Set(clubs.map((c) => c.league).filter(Boolean))].sort((a, b) => leagueOrder(a) - leagueOrder(b) || a.localeCompare(b, "fr"));
     const q = normalize(this.query.trim());
     const matches = clubs.filter(
-      (c) => (!province || c.province === province) && (!q || normalize(`${c.name} ${c.city} ${c.ref ?? ""}`).includes(q)),
+      (c) => (!league || c.league === league) && (!q || normalize(`${c.name} ${c.city} ${c.ref ?? ""}`).includes(q)),
     );
     const favId = favourite.get();
     const fav = clubs.find((c) => c.id === favId);
 
     return html`
       ${searchField(this.query, t("searchClub"), (v) => (this.query = v))}
-      ${chips<string>(t("clubs"), province, [{ value: null, label: t("allProvinces") }, ...provinces.map((p) => ({ value: p, label: p }))], (v) =>
-        setParam("province", v),
+      ${chips<string>(t("clubs"), league, [{ value: null, label: t("allProvinces") }, ...leagues.map((p) => ({ value: p, label: p }))], (v) =>
+        setParam("league", v),
       )}
-      ${fav && !q && !province ? html`<ul class="list list-fav">${clubRow(fav, true)}</ul>` : nothing}
+      ${fav && !q && !league ? html`<ul class="list list-fav">${clubRow(fav, true)}</ul>` : nothing}
       ${matches.length
         ? html`<ul class="list" data-testid="club-list">${matches.slice(0, q ? 200 : LIMIT).map((c) => clubRow(c, c.id === favId))}</ul>`
         : html`<p class="empty">${t("noClubs")}</p>`}
@@ -60,7 +61,7 @@ function clubRow(club: Club, isFav: boolean) {
       ${logo(club.id, club.logo, club.name, 36)}
       <span class="row-text">
         <span class="row-title">${club.name}</span>
-        <span class="row-sub">${club.city}</span>
+        <span class="row-sub">${[club.city, club.league === club.city ? "" : club.league].filter(Boolean).join(" · ")}</span>
       </span>
       ${isFav ? html`<span class="row-fav">${icons.star(true)}</span>` : icons.chevron()}
     </a>

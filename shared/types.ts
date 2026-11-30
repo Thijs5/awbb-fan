@@ -23,7 +23,10 @@ export interface Club {
   ref: number | null;
   name: string;
   city: string;
+  /** Province of the club's address. */
   province: string;
+  /** Where its teams play: the provincial committee ("Liège"), else "National". */
+  league: string;
   logo: string | null;
 }
 

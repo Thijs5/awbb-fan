@@ -17,7 +17,10 @@ const nonce = html.match(/"rest_nonce":"([A-Za-z0-9]+)"/)[1];
 const pick = (o, keys) => Object.fromEntries(keys.filter((k) => k in o).map((k) => [k, o[k]]));
 const GAME_DROP = ["home_team_pin", "away_team_pin", "code", "fees", "expenses_travel", "access", "scoresheet_summary_id"];
 const sanitizers = {
-  "club/byMyLeague": (c) => pick(c, ["id", "name", "short_name", "reference", "logo_img_url", "city", "province"]),
+  "club/byMyLeague": (c) => ({
+    ...pick(c, ["id", "name", "short_name", "reference", "logo_img_url", "city", "province"]),
+    organizations_array: (c.organizations_array ?? []).map((o) => pick(o, ["id", "name", "short_name"])),
+  }),
   "venue/byMyLeague": (v) => pick(v, ["id", "name", "short_name", "street", "zip", "city", "lat", "lng"]),
   "game/byMyLeague": (g) => Object.fromEntries(Object.entries(g).filter(([k]) => !GAME_DROP.includes(k))),
 };

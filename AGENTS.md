@@ -24,7 +24,8 @@ Guidance for coding agents (and humans) working on awbb-fan.
 - **Be careful with calls to awbb.be.** Everything goes through the SQLite cache
   (`server/src/Infrastructure/Cache.php`, ADR 0002): pick a TTL that matches how
   often the data changes, never call upstream for ids we can validate locally,
-  and keep the e2e "upstream calls" tests green.
+  and keep the e2e "upstream calls" tests green. When the shape of a cached
+  value changes, change its cache key (e.g. `clubs/v2`) so old entries are not served.
 - **Architecture: vertical slices, SOLID, YAGNI** (ADR 0003). Organise code by
   feature (`server/src/Features/<Feature>/`, one page element per page in
   `src/elements/`); slices never use other slices; share code only once a

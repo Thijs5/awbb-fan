@@ -111,15 +111,8 @@ final class Queries
 
     public function clubs(): array
     {
-        return $this->cache->remember('clubs', self::DAY, function (): array {
-            $clubs = array_map(fn ($c) => [
-                'id' => (int) $c['id'],
-                'ref' => Mapper::num($c['reference'] ?? null),
-                'name' => Mapper::str($c['name'] ?? null),
-                'city' => Mapper::tidyPlace(Mapper::str($c['city'] ?? null)),
-                'province' => Mapper::str($c['province'] ?? null),
-                'logo' => Mapper::logoPath($c['logo_img_url'] ?? null),
-            ], Mapper::elements($this->upstream->get('club/byMyLeague', ['club_status_id' => 1])));
+        return $this->cache->remember('clubs/v2', self::DAY, function (): array {
+            $clubs = array_map(Mapper::toClub(...), Mapper::elements($this->upstream->get('club/byMyLeague', ['club_status_id' => 1])));
             $collator = class_exists(\Collator::class) ? new \Collator('fr_BE') : null;
             usort($clubs, fn ($a, $b) => $collator ? $collator->compare($a['name'], $b['name']) : strcasecmp($a['name'], $b['name']));
             return $clubs;
