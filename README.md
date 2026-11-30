@@ -9,7 +9,8 @@ FR / NL / EN, built for phones first.
 
 ## Features
 
-- Pick a favourite club; it becomes your home screen.
+- Save favourite clubs and switch between them on the home screen.
+- Use the header search to find clubs by name or town and jump to their teams.
 - Upcoming games and results per club, filterable per team (P2D A, U14H, …).
 - Standings with form, and all series by province.
 - **Calendar subscription** (`webcal://`) per club or per team: games appear in

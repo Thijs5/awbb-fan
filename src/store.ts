@@ -57,25 +57,37 @@ export function setLang(l: Lang) {
 
 export const t = (key: Key, vars?: Record<string, string>) => translate(lang.get(), key, vars);
 
-// ---------- favourite club ----------
+// ---------- favourite clubs ----------
 
-const FAV_KEY = "favouriteClub";
+const FAV_KEY = "favouriteClubs";
+const OLD_FAV_KEY = "favouriteClub"; // single favourite, before multiple were possible
 
-function readFavourite(): number | null {
+function readFavourites(): number[] {
   try {
-    const v = Number(localStorage.getItem(FAV_KEY));
-    return Number.isInteger(v) && v > 0 ? v : null;
-  } catch {
-    return null;
-  }
+    const raw = localStorage.getItem(FAV_KEY);
+    if (raw) {
+      const ids = JSON.parse(raw);
+      return Array.isArray(ids) ? ids.filter((x) => Number.isInteger(x) && x > 0) : [];
+    }
+    const old = Number(localStorage.getItem(OLD_FAV_KEY));
+    if (Number.isInteger(old) && old > 0) {
+      localStorage.setItem(FAV_KEY, JSON.stringify([old]));
+      localStorage.removeItem(OLD_FAV_KEY);
+      return [old];
+    }
+  } catch {}
+  return [];
 }
 
-export const favourite = new Store<number | null>(readFavourite());
+/** Favourite clubs, in the order they were added. */
+export const favourites = new Store<number[]>(readFavourites());
 
-export function setFavourite(id: number | null) {
-  favourite.set(id);
+export const isFavourite = (id: number) => favourites.get().includes(id);
+
+export function toggleFavourite(id: number) {
+  const next = isFavourite(id) ? favourites.get().filter((x) => x !== id) : [...favourites.get(), id];
+  favourites.set(next);
   try {
-    if (id) localStorage.setItem(FAV_KEY, String(id));
-    else localStorage.removeItem(FAV_KEY);
+    localStorage.setItem(FAV_KEY, JSON.stringify(next));
   } catch {}
 }

@@ -7,13 +7,15 @@ export const CLUB = 1223; // CRBB The Runners
 export const TEAM = 51626; // P3D CRBB The Runners B
 export const SERIES = 6291; // P3 Dames A
 
-export const test = base.extend<{ fav: number | null }>({
+export const test = base.extend<{ fav: number | number[] | null }>({
+  /** Favourite club(s) to start with. */
   fav: [null, { option: true }],
   page: async ({ page, fav }, use) => {
     await page.clock.setFixedTime(NOW);
-    await page.addInitScript((id) => {
-      if (id && !localStorage.getItem("favouriteClub")) localStorage.setItem("favouriteClub", String(id));
-    }, fav);
+    const ids = fav === null ? [] : Array.isArray(fav) ? fav : [fav];
+    await page.addInitScript((ids) => {
+      if (ids.length && !localStorage.getItem("favouriteClubs")) localStorage.setItem("favouriteClubs", JSON.stringify(ids));
+    }, ids);
     await use(page);
   },
 });

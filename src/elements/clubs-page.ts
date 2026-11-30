@@ -2,7 +2,7 @@ import { html, nothing } from "lit";
 import type { Club } from "../../shared/types";
 import { Data, api } from "../data";
 import { getParam, setParam, setTitle } from "../router";
-import { favourite, t } from "../store";
+import { favourites, t } from "../store";
 import { awaitData, chips, icons, logo, normalize, searchField } from "../templates";
 import { AppElement } from "./base";
 
@@ -38,17 +38,17 @@ export class ClubsPage extends AppElement {
     const matches = clubs.filter(
       (c) => (!league || c.league === league) && (!q || normalize(`${c.name} ${c.city} ${c.ref ?? ""}`).includes(q)),
     );
-    const favId = favourite.get();
-    const fav = clubs.find((c) => c.id === favId);
+    const favIds = favourites.get();
+    const favs = favIds.map((id) => clubs.find((c) => c.id === id)).filter((c): c is Club => !!c);
 
     return html`
       ${searchField(this.query, t("searchClub"), (v) => (this.query = v))}
       ${chips<string>(t("clubs"), league, [{ value: null, label: t("allProvinces") }, ...leagues.map((p) => ({ value: p, label: p }))], (v) =>
         setParam("league", v),
       )}
-      ${fav && !q && !league ? html`<ul class="list list-fav">${clubRow(fav, true)}</ul>` : nothing}
+      ${favs.length && !q && !league ? html`<ul class="list list-fav" data-testid="fav-list">${favs.map((c) => clubRow(c, true))}</ul>` : nothing}
       ${matches.length
-        ? html`<ul class="list" data-testid="club-list">${matches.slice(0, q ? 200 : LIMIT).map((c) => clubRow(c, c.id === favId))}</ul>`
+        ? html`<ul class="list" data-testid="club-list">${matches.slice(0, q ? 200 : LIMIT).map((c) => clubRow(c, favIds.includes(c.id)))}</ul>`
         : html`<p class="empty">${t("noClubs")}</p>`}
       ${!q && matches.length > LIMIT ? html`<p class="muted small center">${LIMIT} / ${matches.length} — ${t("searchClub")}</p>` : nothing}
     `;

@@ -1,7 +1,7 @@
 // Registers the service worker and asks it to preload all club logos in the
 // background once the page is idle. Skipped on Data Saver / very slow networks.
 
-import { favourite } from "./store";
+import { favourites } from "./store";
 
 interface NetworkInformation {
   saveData?: boolean;
@@ -30,17 +30,15 @@ export function startLogoPrecache() {
   });
 }
 
-/** Clubs relevant to the user first: the favourite and everyone it plays. */
+/** Clubs relevant to the user first: the favourites and everyone they play. */
 async function priorityIds(): Promise<number[]> {
-  const fav = favourite.get();
-  if (!fav) return [];
-  try {
-    const res = await fetch(`/api/clubs/${fav}`);
-    const { games } = (await res.json()) as { games: { home: { clubId: number | null }; away: { clubId: number | null } }[] };
-    const ids = new Set<number>([fav]);
-    for (const g of games) for (const s of [g.home, g.away]) if (s.clubId) ids.add(s.clubId);
-    return [...ids];
-  } catch {
-    return [fav];
+  const ids = new Set<number>(favourites.get());
+  for (const fav of favourites.get()) {
+    try {
+      const res = await fetch(`/api/clubs/${fav}`); // usually already in the HTTP cache
+      const { games } = (await res.json()) as { games: { home: { clubId: number | null }; away: { clubId: number | null } }[] };
+      for (const g of games) for (const s of [g.home, g.away]) if (s.clubId) ids.add(s.clubId);
+    } catch {}
   }
+  return [...ids];
 }

@@ -123,13 +123,14 @@ export const normalize = (s: string) =>
 
 // ---------- games ----------
 
-/** Highlight: a club (club pages, favourite) or one team (team pages). */
+/** Highlight: clubs (club pages, favourites) or one team (team and match pages). */
 export interface Focus {
-  clubId?: number | null;
+  clubIds?: number[];
   teamId?: number | null;
 }
 
-const isFocus = (side: Side, f: Focus) => (f.teamId ? side.teamId === f.teamId : !!f.clubId && side.clubId === f.clubId);
+const isFocus = (side: Side, f: Focus) =>
+  f.teamId ? side.teamId === f.teamId : side.clubId !== null && !!f.clubIds?.includes(side.clubId);
 
 function teamLine(side: Side, other: Side, played: boolean, ours: boolean) {
   const won = played && side.score !== null && other.score !== null && side.score > other.score;
@@ -248,7 +249,7 @@ export function kit(text: string | null) {
 
 export function standingsTable(rows: Standing[], focus: Focus = {}) {
   if (!rows.length) return html`<p class="empty">${t("noRanking")}</p>`;
-  const ours = (r: Standing) => (focus.teamId ? r.teamId === focus.teamId : !!focus.clubId && r.clubId === focus.clubId);
+  const ours = (r: Standing) => (focus.teamId ? r.teamId === focus.teamId : r.clubId !== null && !!focus.clubIds?.includes(r.clubId));
   return html`<div class="table-wrap">
     <table class="standings">
       <thead>

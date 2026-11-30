@@ -3,7 +3,7 @@ import { CLUB, TEAM, expect, isDesktop, shot, test } from "./helpers";
 test.describe("first visit (no favourite)", () => {
   test("shows the club picker and finds a club", async ({ page }, info) => {
     await page.goto("/");
-    await expect(page.getByRole("heading", { name: "Choisissez votre club" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Choisissez vos clubs" })).toBeVisible();
     await expect(page.getByTestId("club-row").first()).toBeVisible();
     await shot(page, info, "01-onboarding", { fullPage: false });
 
@@ -40,7 +40,7 @@ test.describe("club page", () => {
     await page.goto(`/club/${CLUB}`);
     await page.getByTestId("set-favourite").click();
     await expect(page.getByTestId("fav-badge")).toBeVisible();
-    await page.getByRole("link", { name: /Mon club/ }).first().click();
+    await page.getByRole("link", { name: /Mes clubs/ }).first().click();
     await expect(page).toHaveURL(/\/$/);
     await expect(page.getByRole("heading", { name: "CRBB The Runners" })).toBeVisible();
     await shot(page, info, "10-home-favourite", { fullPage: false });

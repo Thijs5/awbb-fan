@@ -1,7 +1,7 @@
 import { html } from "lit";
 import { LANGS } from "../i18n";
 import { interceptLinks, setTitle } from "../router";
-import { favourite, lang, setLang, t } from "../store";
+import { favourites, lang, setLang, t } from "../store";
 import { icons } from "../templates";
 import { AppElement } from "./base";
 import "./club-logo";
@@ -11,6 +11,8 @@ import "./competitions-page";
 import "./series-page";
 import "./team-page";
 import "./match-page";
+import "./home-page";
+import "./search-page";
 
 export class AwbbApp extends AppElement {
   connectedCallback() {
@@ -20,16 +22,13 @@ export class AwbbApp extends AppElement {
 
   private page() {
     const path = location.pathname;
-    const fav = favourite.get();
+    const favs = favourites.get();
     let m: RegExpMatchArray | null;
-    if (path === "/") {
-      return fav
-        ? { section: "home", el: html`<club-page club-id=${fav}></club-page>` }
-        : { section: "home", el: html`<clubs-page intro></clubs-page>` };
-    }
+    if (path === "/") return { section: "home", el: html`<home-page></home-page>` };
+    if (path === "/search") return { section: "search", el: html`<search-page></search-page>` };
     if (path === "/clubs") return { section: "clubs", el: html`<clubs-page></clubs-page>` };
     if ((m = path.match(/^\/club\/(\d+)$/))) {
-      return { section: Number(m[1]) === fav ? "home" : "clubs", el: html`<club-page club-id=${m[1]}></club-page>` };
+      return { section: favs.includes(Number(m[1])) ? "home" : "clubs", el: html`<club-page club-id=${m[1]}></club-page>` };
     }
     if (path === "/competitions") return { section: "competitions", el: html`<competitions-page></competitions-page>` };
     if ((m = path.match(/^\/series\/(\d+)$/))) return { section: "competitions", el: html`<series-page series-id=${m[1]}></series-page>` };
@@ -64,6 +63,9 @@ export class AwbbApp extends AppElement {
             ><img class="brand-logo" src="/brand/awbb-logo.webp" alt="" width="52" height="32" /><span class="brand-fan">fan</span></a
           >
           <nav class="topnav" aria-label="Navigation">${nav.map((n) => navLink(n, false))}</nav>
+          <a href="/search" class=${"search-button" + (section === "search" ? " is-active" : "")} aria-current=${section === "search" ? "page" : "false"} aria-label=${t("search")} title=${t("search")} data-testid="search-button"
+            >${icons.search()}</a
+          >
           <div class="lang" role="group" aria-label=${t("language")}>
             ${LANGS.map(
               (l) => html`<button class=${l === current ? "is-active" : ""} aria-pressed=${l === current ? "true" : "false"} @click=${() => setLang(l)}>

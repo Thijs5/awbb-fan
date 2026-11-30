@@ -3,7 +3,7 @@ import type { ClubDetail, Game } from "../../shared/types";
 import { Data, api } from "../data";
 import { belgianToday, teamLabel } from "../format";
 import { getParam, setParam, setTitle } from "../router";
-import { favourite, setFavourite, t } from "../store";
+import { isFavourite, t, toggleFavourite } from "../store";
 import { awaitData, calendarCard, gameList, icons, logo, multiChips, segmented } from "../templates";
 import { AppElement } from "./base";
 import { copyLink } from "./copy";
@@ -61,8 +61,8 @@ export class ClubPage extends AppElement {
     const viewParam = getParam("view");
     const view: View =
       viewParam === "results" || viewParam === "upcoming" || viewParam === "teams" ? viewParam : upcoming.length ? "upcoming" : "results";
-    const isFav = favourite.get() === club.id;
-    const focus = { clubId: club.id };
+    const isFav = isFavourite(club.id);
+    const focus = { clubIds: [club.id] };
     const more = () => (this.limit += PAGE);
 
     return html`
@@ -77,8 +77,8 @@ export class ClubPage extends AppElement {
       <div class="club-actions">
         ${isFav
           ? html`<span class="fav-badge" data-testid="fav-badge">${icons.star(true)} ${t("isFavourite")}</span>
-              <a href="/clubs" class="link-quiet">${t("changeClub")}</a>`
-          : html`<button class="button" @click=${() => setFavourite(club.id)} data-testid="set-favourite">${icons.star()} ${t("setFavourite")}</button>`}
+              <button class="link-button" @click=${() => toggleFavourite(club.id)} data-testid="remove-favourite">${t("removeFavourite")}</button>`
+          : html`<button class="button" @click=${() => toggleFavourite(club.id)} data-testid="set-favourite">${icons.star()} ${t("setFavourite")}</button>`}
       </div>
 
       ${teams.length > 1 && view !== "teams"

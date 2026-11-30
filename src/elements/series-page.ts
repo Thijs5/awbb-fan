@@ -3,7 +3,7 @@ import type { Game, SeriesDetail } from "../../shared/types";
 import { Data, api } from "../data";
 import { belgianToday } from "../format";
 import { getParam, setParam, setTitle } from "../router";
-import { favourite, t } from "../store";
+import { favourites, t } from "../store";
 import { type Option, awaitData, calendarCard, gameList, segmented, standingsTable } from "../templates";
 import { copyLink } from "./copy";
 import { AppElement } from "./base";
@@ -30,7 +30,7 @@ export class SeriesPage extends AppElement {
   }
 
   private view({ series, standings, games }: SeriesDetail) {
-    const focus = { clubId: favourite.get() };
+    const focus = { clubIds: favourites.get() };
     const today = belgianToday();
     const isResult = (g: Game) => g.status === "played" || g.date < today;
     const results = games.filter(isResult);
