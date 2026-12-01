@@ -26,6 +26,8 @@ Keep page-specific compositions in their feature.
 
 Use a neutral fill or border to indicate selected buttons. Use the soft accent
 fill for content highlights.
+Use the shared icon switcher for icon-only layout choices and give every icon
+a descriptive label and a tooltip.
 
 Build gallery examples with the same templates and elements that pages use.
 The gallery loads on demand with fixed sample data and uses the app’s theme and

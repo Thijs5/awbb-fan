@@ -481,10 +481,64 @@ main {
     padding: 0;
   }
 }
-.chip.is-active {
+.chip.is-active,
+.icon-switcher button[aria-pressed="true"] > span,
+.settings-panel button[aria-pressed="true"] {
   background: var(--ink);
-  border-color: var(--ink);
   color: var(--bg);
+}
+.chip.is-active {
+  border-color: var(--ink);
+}
+
+.icon-switcher {
+  position: relative;
+  display: inline-flex;
+  vertical-align: top;
+}
+.icon-switcher::before {
+  content: "";
+  position: absolute;
+  inset: 5px 0;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--space-2);
+  background: var(--surface);
+}
+.icon-switcher button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.icon-switcher button > span {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 28px;
+  border-radius: 5px;
+}
+.icon-switcher svg {
+  width: 18px;
+  height: 18px;
+}
+.icon-switcher button:focus-visible {
+  outline: none;
+}
+.icon-switcher button:focus-visible > span {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+@media (hover: hover) {
+  .icon-switcher button[aria-pressed="false"]:hover > span {
+    background: var(--hover);
+    color: var(--ink);
+  }
 }
 
 /* ---------- search ---------- */
@@ -887,35 +941,6 @@ main {
 .schedule-layout {
   align-self: flex-end;
   margin-block-end: var(--space-2);
-}
-.schedule-layout .chips {
-  gap: 0;
-  margin: 0;
-  padding: 0;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius);
-  background: var(--surface);
-}
-.schedule-layout .chip {
-  min-height: 42px;
-  padding-inline: var(--space-3);
-  border: 0;
-  border-radius: calc(var(--radius) - 1px);
-  color: var(--muted);
-}
-.schedule-layout .chip.is-active {
-  background: var(--accent-soft);
-  color: var(--accent);
-  font-weight: 600;
-}
-.schedule-layout .chip:focus-visible {
-  outline-offset: -3px;
-}
-@media (hover: hover) {
-  .schedule-layout .chip:hover:not(.is-active) {
-    background: var(--hover);
-    color: var(--ink);
-  }
 }
 .game.team-fixture,
 .game.team-result {
@@ -1745,8 +1770,6 @@ club-logo {
   outline-offset: -2px;
 }
 .settings-panel button[aria-pressed="true"] {
-  background: var(--ink);
-  color: var(--bg);
   font-weight: 600;
 }
 .language-options {

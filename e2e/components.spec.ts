@@ -1,5 +1,5 @@
 import { mkdirSync } from "node:fs";
-import { chooseLanguage, expect, isDesktop, test } from "./helpers";
+import { chooseLanguage, expect, isDesktop, settingsTrigger, test } from "./helpers";
 
 test("the component gallery uses interactive examples and the app theme", async ({ page, context }, info) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
@@ -104,9 +104,23 @@ test("the component gallery shows compact and grouped team schedules", async ({ 
   ] as const) {
     await chooseLanguage(page, language);
     const control = page.getByRole("group", { name: layout });
-    await expect(control.getByRole("button", { name: compact })).toBeVisible();
-    await expect(control.getByRole("button", { name: grouped })).toHaveAttribute("aria-pressed", "true");
+    const compactChoice = control.getByRole("button", { name: compact });
+    const groupedChoice = control.getByRole("button", { name: grouped });
+    await expect(compactChoice).toBeVisible();
+    await expect(compactChoice).toHaveAttribute("title", compact);
+    await expect(groupedChoice).toHaveAttribute("title", grouped);
+    await expect(groupedChoice).toHaveAttribute("aria-pressed", "true");
+    await expect(groupedChoice).toHaveCSS("width", "44px");
+    await expect(groupedChoice).toHaveCSS("height", "44px");
     const fits = await control.evaluate((element) => element.scrollWidth <= element.clientWidth);
     expect(fits).toBe(true);
   }
+  await settingsTrigger(page).click();
+  await page.locator(".topbar").getByRole("button", { name: "Dark", exact: true }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await page.getByRole("group", { name: "Schedule layout" }).screenshot({
+    path: `${shots}/76-component-layout-switch-dark.png`,
+    animations: "disabled",
+    style: ".topbar,.tabbar{visibility:hidden!important}",
+  });
 });

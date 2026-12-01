@@ -42,6 +42,7 @@ export const icons = {
   moon: () => svgIcon(svg`<path d="M20.5 15.3A9 9 0 0 1 8.7 3.5a9 9 0 1 0 11.8 11.8z" />`, 18),
   contrast: () => svgIcon(svg`<circle cx="12" cy="12" r="8" /><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor" stroke="none" />`, 18),
   check: () => svgIcon(svg`<path d="m5 12 4 4L19 6" />`, 16),
+  list: () => svgIcon(svg`<path d="M8 6h12M8 12h12M8 18h12M4 6h.1M4 12h.1M4 18h.1" />`, 20),
   calendar: () => svgIcon(svg`<rect x="3.5" y="5" width="17" height="15.5" rx="2.5" /><path d="M3.5 10h17M8 3v4M16 3v4" />`),
   ball: () =>
     html`<svg viewBox="0 0 32 32" width="26" height="26" aria-hidden="true" class="ball">
@@ -193,6 +194,20 @@ export function segmented<T extends string>(id: string, label: string, value: T,
 export function chips<T>(label: string, value: T | null, options: Option<T | null>[], onChange: (v: T | null) => void) {
   return html`<div class="chips" role="group" aria-label=${label}>
     ${options.map((o) => filterChip(o.label, o.value === value, () => onChange(o.value)))}
+  </div>`;
+}
+
+export function iconSwitcher<T>(
+  label: string,
+  value: T,
+  options: { value: T; label: string; icon: TemplateResult }[],
+  onChange: (value: T) => void,
+) {
+  return html`<div class="icon-switcher" role="group" aria-label=${label}>
+    ${options.map((option) => html`<button type="button" aria-label=${option.label} title=${option.label}
+      aria-pressed=${option.value === value} @click=${() => {
+        if (option.value !== value) onChange(option.value);
+      }}><span>${option.icon}</span></button>`)}
   </div>`;
 }
 
