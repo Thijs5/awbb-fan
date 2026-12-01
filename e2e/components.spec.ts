@@ -55,7 +55,10 @@ test("the component gallery uses interactive examples and the app theme", async 
   await expect(copy.first()).toHaveText("Lien copié");
   await expect(copy.last()).toHaveText("Copier le lien");
   expect(await page.evaluate(() => navigator.clipboard.readText())).toContain("/ics/series/6291.ics?lang=fr");
-  await gallery.getByRole("region", { name: "Abonnements au calendrier" }).screenshot({
+  const calendars = gallery.getByRole("region", { name: "Abonnements au calendrier" });
+  await calendars.getByTestId("subscribe").first().click();
+  await expect(calendars.getByRole("link", { name: "Google Agenda" })).toBeVisible();
+  await calendars.screenshot({
     ...sectionShot, path: `${shots}/73-component-calendars.png`,
   });
 

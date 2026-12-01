@@ -19,7 +19,7 @@ test.describe("click-through", () => {
 
     await page.getByRole("tab", { name: /À venir/ }).click();
     await expect(page.getByTestId("game").first()).toBeVisible();
-    await expect(page.getByTestId("subscribe")).toHaveAttribute("href", new RegExp(`/ics/team/${OPPONENT_TEAM}\\.ics`));
+    await expect(page.getByTestId("calendar-default")).toHaveAttribute("href", new RegExp(`/ics/team/${OPPONENT_TEAM}\\.ics`));
     await shot(page, info, "41-team-upcoming");
 
     await page.getByTestId("team-club").click();
@@ -238,7 +238,7 @@ test.describe("match page", () => {
 test.describe("competition calendar", () => {
   test("series page offers the series feed", async ({ page }, info) => {
     await page.goto(`/series/${SERIES}`);
-    await expect(page.getByTestId("subscribe")).toHaveAttribute("href", new RegExp(`^webcal://.+/ics/series/${SERIES}\\.ics\\?lang=fr$`));
+    await expect(page.getByTestId("calendar-default")).toHaveAttribute("href", new RegExp(`^webcal://.+/ics/series/${SERIES}\\.ics\\?lang=fr$`));
     await page.locator(".calendar-card").screenshot({ path: `e2e/screenshots/${info.project.name}/47-series-calendar.png` });
   });
 

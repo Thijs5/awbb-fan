@@ -78,7 +78,7 @@ test.describe("favourite club", () => {
     await page.getByRole("button", { name: "P3D B", exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`team=${TEAM}`));
     await expect.poll(() => page.getByTestId("game").count()).toBeLessThan(all);
-    await expect(page.getByTestId("subscribe")).toHaveAttribute("href", new RegExp(`^webcal://.+/ics/team/${TEAM}\\.ics\\?lang=fr$`));
+    await expect(page.getByTestId("calendar-default")).toHaveAttribute("href", new RegExp(`^webcal://.+/ics/team/${TEAM}\\.ics\\?lang=fr$`));
     await shot(page, info, "13-club-team-filter", { fullPage: false });
     if (isDesktop(info)) {
       await page.getByRole("button", { name: "P2D A", exact: true }).hover();
@@ -102,11 +102,11 @@ test.describe("favourite club", () => {
     await expect(page).toHaveURL(/team=\d+(%2C|,)\d+/);
     await expect.poll(upcoming).toBeGreaterThan(one);
     // one calendar for exactly these teams
-    await expect(page.getByTestId("subscribe")).toHaveAttribute(
+    await expect(page.getByTestId("calendar-default")).toHaveAttribute(
       "href",
       new RegExp(`^webcal://.+/ics/club/${CLUB}\\.ics\\?teams=\\d+,\\d+&lang=fr$`),
     );
-    await expect(page.getByTestId("subscribe")).toHaveAttribute("href", new RegExp(`${TEAM}`));
+    await expect(page.getByTestId("calendar-default")).toHaveAttribute("href", new RegExp(`${TEAM}`));
     await shot(page, info, "13c-club-multi-team", { fullPage: false });
 
     // the selection survives a reload (shareable link)
@@ -117,7 +117,7 @@ test.describe("favourite club", () => {
     // tapping a selected team removes it; "Toutes" clears everything
     await chip("P3D B").click();
     await expect(chip("P3D B")).toHaveAttribute("aria-pressed", "false");
-    await expect(page.getByTestId("subscribe")).toHaveAttribute("href", /\/ics\/team\/\d+\.ics\?lang=fr$/);
+    await expect(page.getByTestId("calendar-default")).toHaveAttribute("href", /\/ics\/team\/\d+\.ics\?lang=fr$/);
     await chip("Toutes").click();
     await expect(page).not.toHaveURL(/team=/);
     await expect(chip("Toutes")).toHaveAttribute("aria-pressed", "true");
@@ -127,16 +127,36 @@ test.describe("favourite club", () => {
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
     await page.goto("/");
     const card = page.locator(".calendar-card");
+    const screenshotStyle = { style: ".tabbar{visibility:hidden!important}" };
     await card.scrollIntoViewIfNeeded();
-    await expect(page.getByTestId("subscribe")).toHaveAttribute("href", new RegExp(`^webcal://.+/ics/club/${CLUB}\\.ics\\?lang=fr$`));
+    const subscribe = card.getByTestId("subscribe");
+    const defaultApp = card.getByTestId("calendar-default");
+    await expect(subscribe).toHaveAttribute("aria-expanded", "false");
+    await expect(defaultApp).toBeHidden();
+    await card.screenshot({ ...screenshotStyle, path: `e2e/screenshots/${info.project.name}/14-calendar-card.png` });
+    await subscribe.press("Enter");
+    await expect(subscribe).toHaveAttribute("aria-expanded", "true");
+    await expect(defaultApp).toBeVisible();
+    await expect(defaultApp).toHaveAttribute("href", new RegExp(`^webcal://.+/ics/club/${CLUB}\\.ics\\?lang=fr$`));
+    const google = card.getByRole("link", { name: "Google Agenda" });
+    await expect(google).toHaveAttribute("href", "https://calendar.google.com/calendar/u/0/r/settings/addbyurl");
+    await expect(card.getByRole("link", { name: "Outlook", exact: true })).toHaveAttribute("href", "https://outlook.live.com/calendar/");
+    await expect(card.getByRole("link", { name: "Outlook professionnel ou scolaire" })).toHaveAttribute("href", "https://outlook.office.com/calendar/");
+    for (const icon of await card.locator(".calendar-provider img").all()) {
+      await expect(icon).toHaveJSProperty("naturalWidth", 60);
+    }
+    await card.screenshot({ ...screenshotStyle, path: `e2e/screenshots/${info.project.name}/14c-calendar-providers.png` });
     await page.getByTestId("copy-link").click();
     await expect(page.getByTestId("copy-link")).toHaveText("Lien copié");
+    await expect(card.getByRole("status")).toHaveText("Lien copié");
     expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(new RegExp(`^http://.+/ics/club/${CLUB}\\.ics\\?lang=fr$`));
-    await card.screenshot({ path: `e2e/screenshots/${info.project.name}/14-calendar-card.png` });
     if (isDesktop(info)) {
-      await page.getByTestId("subscribe").hover();
-      await card.screenshot({ path: `e2e/screenshots/${info.project.name}/14b-hover-subscribe.png` });
+      await google.hover();
+      await card.screenshot({ ...screenshotStyle, path: `e2e/screenshots/${info.project.name}/14b-hover-subscribe.png` });
     }
+    await defaultApp.press("Escape");
+    await expect(defaultApp).toBeHidden();
+    await expect(subscribe).toBeFocused();
   });
 
   test("dutch", async ({ page }, info) => {

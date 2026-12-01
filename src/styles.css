@@ -1026,10 +1026,57 @@ main {
   gap: 8px;
   margin-top: 14px;
 }
-.calendar-body .hint {
-  margin-top: 12px;
-  font-size: 13.5px;
+.calendar-toggle .chevron {
+  color: currentColor;
+  transform: rotate(90deg);
+}
+.calendar-toggle[aria-expanded="true"] .chevron {
+  transform: rotate(-90deg);
+}
+.calendar-options {
+  max-width: 380px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.calendar-options li {
+  padding: 8px var(--space-3);
+}
+.calendar-options li + li {
+  border-top: 1px solid var(--line);
+}
+.calendar-provider {
+  display: flex;
+  align-items: center;
+  min-height: 36px;
+  gap: var(--space-2);
+  color: var(--ink);
+  font-weight: 600;
+  line-height: 1.25;
+  text-decoration: none;
+}
+.calendar-provider img {
+  flex: none;
+  border-radius: 5px;
+}
+.calendar-provider [aria-hidden] {
+  margin-inline-start: auto;
   color: var(--muted);
+}
+.calendar-options p {
+  margin: 0 0 4px 32px;
+  font-size: 13.5px;
+  line-height: 1.35;
+  color: var(--muted);
+}
+@media (hover: hover) {
+  .calendar-provider:hover span:first-of-type {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
 }
 
 /* ---------- states ---------- */
