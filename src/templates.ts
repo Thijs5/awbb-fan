@@ -7,9 +7,11 @@ import type { Club, FormByTeam, Game, Side, Standing } from "../shared/types";
 import type { Loadable } from "./data";
 import { parseColours } from "../shared/colors";
 import { isFlagged, previousMeeting } from "../shared/games";
-import { belgianToday, dayHeading, shortDate } from "./format";
-import { LOCALES } from "./i18n";
+import { belgianToday, dayHeading, scoringMargin, shortDate } from "./format";
+import { LOCALES, type Key } from "./i18n";
 import { kitColourLabel } from "./kit-colours";
+import { getParam, setParam } from "./router";
+import { seriesAchievements, seriesScoring } from "./series-stats";
 import { lang, t } from "./store";
 
 // ---------- logo ----------
@@ -33,6 +35,8 @@ export const icons = {
   clubs: () => svgIcon(svg`<path d="M12 3 4.5 6v5.5c0 4.4 3.1 8.1 7.5 9.5 4.4-1.4 7.5-5.1 7.5-9.5V6z" />`),
   trophy: () =>
     svgIcon(svg`<path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H4.5a3 3 0 0 0 3.5 4M16 6h3.5a3 3 0 0 1-3.5 4M12 13v4M8.5 20.5h7M10 17h4l.5 3.5h-5z" />`),
+  target: () => svgIcon(svg`<circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="5" /><circle cx="12" cy="12" r="1" />`),
+  flame: () => svgIcon(svg`<path d="M12 22c-4 0-7-2.8-7-6.5 0-2.6 1.4-4.7 3.5-6.4 0 1.6.7 2.5 1.6 2.9C11.7 9.5 12.6 6.7 12 3c4.2 3 7 7.3 7 12.5 0 3.7-3 6.5-7 6.5Z" />`),
   chevron: () =>
     html`<svg class="chevron" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m9 6 6 6-6 6" /></svg>`,
   search: () => svgIcon(svg`<circle cx="11" cy="11" r="6.5" /><path d="m16 16 4 4" />`, 18),
@@ -43,6 +47,7 @@ export const icons = {
   contrast: () => svgIcon(svg`<circle cx="12" cy="12" r="8" /><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor" stroke="none" />`, 18),
   check: () => svgIcon(svg`<path d="m5 12 4 4L19 6" />`, 16),
   list: () => svgIcon(svg`<path d="M8 6h12M8 12h12M8 18h12M4 6h.1M4 12h.1M4 18h.1" />`, 20),
+  stats: () => svgIcon(svg`<path d="M4 20h16M7 16v-5m5 5V5m5 11V8" />`, 20),
   calendar: () => svgIcon(svg`<rect x="3.5" y="5" width="17" height="15.5" rx="2.5" /><path d="M3.5 10h17M8 3v4M16 3v4" />`),
   ball: () =>
     html`<svg viewBox="0 0 32 32" width="26" height="26" aria-hidden="true" class="ball">
@@ -197,17 +202,18 @@ export function chips<T>(label: string, value: T | null, options: Option<T | nul
   </div>`;
 }
 
-export function iconSwitcher<T>(
+export function viewSwitcher<T>(
   label: string,
   value: T,
-  options: { value: T; label: string; icon: TemplateResult }[],
+  options: { value: T; label: string; icon?: TemplateResult }[],
   onChange: (value: T) => void,
 ) {
-  return html`<div class="icon-switcher" role="group" aria-label=${label}>
-    ${options.map((option) => html`<button type="button" aria-label=${option.label} title=${option.label}
+  return html`<div class="view-switcher" role="group" aria-label=${label}>
+    ${options.map((option) => html`<button type="button" class=${option.icon ? nothing : "has-label"}
+      aria-label=${ifDefined(option.icon ? option.label : undefined)} title=${ifDefined(option.icon ? option.label : undefined)}
       aria-pressed=${option.value === value} @click=${() => {
         if (option.value !== value) onChange(option.value);
-      }}><span>${option.icon}</span></button>`)}
+      }}><span>${option.icon ?? option.label}</span></button>`)}
   </div>`;
 }
 
@@ -422,11 +428,20 @@ export function fixtureForm(form?: Standing["form"]) {
   </span>`;
 }
 
+function standingFeatured(row: Standing, focus: Focus) {
+  return focus.teamId ? row.teamId === focus.teamId : row.clubId !== null && !!focus.clubIds?.includes(row.clubId);
+}
+
+function standingTeam(row: Standing) {
+  return html`<span class="team-cell">
+    ${logo(row.clubId, row.logo, row.team, 22)}
+    <a href=${appPath(`/team/${row.teamId}`)} class="team-link">${row.team}</a>
+  </span>`;
+}
+
 export function standingsTable(rows: Standing[], focus: Focus = {}) {
   if (!rows.length) return emptyState(t("noRanking"));
-  const ours = (r: Standing) => (focus.teamId ? r.teamId === focus.teamId : r.clubId !== null && !!focus.clubIds?.includes(r.clubId));
-  return html`<p class="standings-hint muted small">${t("standingsScroll")}</p>
-    <div class="table-wrap standings-scroll" role="region" aria-label=${t("standings")} tabindex="0">
+  return html`<div class="table-wrap standings-scroll" role="region" aria-label=${t("standings")} tabindex="0">
     <table class="standings">
       <caption class="visually-hidden">${t("standings")}</caption>
       <thead>
@@ -444,13 +459,10 @@ export function standingsTable(rows: Standing[], focus: Focus = {}) {
       <tbody>
         ${rows.map((r) => {
           const diff = r.pointsFor - r.pointsAgainst;
-          return html`<tr class=${ours(r) ? "is-ours" : ""}>
+          return html`<tr class=${standingFeatured(r, focus) ? "is-ours" : ""}>
             <td class="c-pos">${r.position}</td>
             <th class="c-team" scope="row">
-              <span class="team-cell">
-                ${logo(r.clubId, r.logo, r.team, 22)}
-                <a href=${appPath(`/team/${r.teamId}`)} class="team-link">${r.team}</a>
-              </span>
+              ${standingTeam(r)}
             </th>
             <td class="c-num">${r.played}</td>
             <td class="c-num">${r.wins}</td>
@@ -462,5 +474,168 @@ export function standingsTable(rows: Standing[], focus: Focus = {}) {
         })}
       </tbody>
     </table>
+  </div>
+  <p class="standings-hint muted small">${t("standingsScroll")}</p>`;
+}
+
+export function standingsView(
+  rows: Standing[], games: Game[], seriesId: number, focus: Focus, showStats: boolean, onChange: (show: boolean) => void,
+) {
+  if (!rows.length) return standingsTable(rows, focus);
+  return html`<div class="standings-view">
+    <div class="standings-layout">
+      <h2 class="group-title" id=${showStats ? "series-stats-heading" : nothing}>
+        ${showStats ? statsHeadingHelp("standingsStats", "standingsStatsScope", "statsGuide") : t("standings")}
+      </h2>
+      ${viewSwitcher(t("standingsView"), showStats, [
+        { value: false, label: t("standings"), icon: icons.list() },
+        { value: true, label: t("statistics"), icon: icons.stats() },
+      ], onChange)}
+    </div>
+    ${showStats ? standingsStats(rows, games, seriesId, focus) : standingsTable(rows, focus)}
   </div>`;
+}
+
+const statsColumns = [
+  { title: "scoringSample", label: "playedShort", help: "scoringSampleHelp" },
+  { title: "avgMargin", label: "marginShort", help: "marginHelp" },
+  { title: "avgScoredAllowed", label: "scoredAllowedShort", help: "scoredAllowedHelp" },
+  { title: "officialWinRate", label: "winRateShort", help: "winRateHelp" },
+  { title: "gapAbove", label: "gapShort", help: "gapHelp" },
+] as const satisfies readonly { title: Key; label: Key; help: Key }[];
+
+function statsHeadingHelp(title: Key, ...help: Key[]) {
+  return html`<button type="button" class="stats-heading-help" aria-haspopup="dialog" aria-controls="stat-help"
+    @click=${(event: Event) => showStatHelp(event, title, ...help)}>
+    ${t(title)}
+    ${svgIcon(svg`<circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/>`, 16)}
+  </button>`;
+}
+
+function showStatHelp(event: Event, title: Key, ...help: Key[]) {
+  const button = event.currentTarget as HTMLButtonElement;
+  const dialog = button.closest(".standings-view")?.querySelector("dialog");
+  if (!dialog) return;
+  dialog.querySelector("h3")!.textContent = t(title);
+  dialog.querySelector("p")!.textContent = help.map((key) => t(key)).join(" ");
+  // Safari leaves focus on the prior element after tapping a button.
+  button.focus();
+  dialog.showModal();
+}
+
+function standingsStats(rows: Standing[], games: Game[], seriesId: number, focus: Focus) {
+  const scoring = seriesScoring(games, seriesId);
+  const number = new Intl.NumberFormat(LOCALES[lang.get()], { maximumFractionDigits: 1 });
+  const percent = new Intl.NumberFormat(LOCALES[lang.get()], { style: "percent", maximumFractionDigits: 1 });
+
+  return html`<section class="group series-stats">
+    <p class="visually-hidden" id="series-stats-scope">${t("standingsStatsScope")}</p>
+    <div class="table-wrap standings-scroll" role="region" aria-labelledby="series-stats-heading" tabindex="0">
+      <table class="stats-table" aria-labelledby="series-stats-heading" aria-describedby="series-stats-scope">
+        <thead><tr>
+          <th class="c-pos" scope="col" aria-label=${t("position")}>${t("pos")}</th>
+          <th class="c-team" scope="col">${t("team")}</th>
+          ${statsColumns.map(({ title, label, help }) => html`<th scope="col" aria-label=${t(title)}>
+            <button type="button" class="stat-help-trigger" aria-label=${t("statHelpTrigger", { stat: t(title) })}
+              aria-haspopup="dialog" aria-controls="stat-help" @click=${(event: Event) => showStatHelp(event, title, help)}>${t(label)}</button>
+          </th>`)}
+        </tr></thead>
+        <tbody>
+          ${rows.map((row, i) => {
+            const stats = scoring.get(row.teamId);
+            const above = rows[i - 1];
+            return html`<tr class=${standingFeatured(row, focus) ? "is-ours" : ""}>
+              <td class="c-pos">${row.position}</td>
+              <th class="c-team" scope="row">
+                ${standingTeam(row)}
+                ${row.forfeits ? html`<span class="stats-forfeit muted small">${t(row.forfeits === 1 ? "oneForfeit" : "forfeitCount", { n: String(row.forfeits) })}</span>` : nothing}
+              </th>
+              <td>${stats?.count ?? 0}</td>
+              <td class="stats-margin">${stats ? scoringMargin(stats.margin, number) : "–"}</td>
+              <td>${stats ? `${number.format(stats.scored)} / ${number.format(stats.allowed)}` : "–"}</td>
+              <td>${row.played > 0 ? percent.format(row.wins / row.played) : "–"}</td>
+              <td>${above ? number.format(above.points - row.points) : "–"}</td>
+            </tr>`;
+          })}
+        </tbody>
+      </table>
+    </div>
+    <p class="standings-hint muted small">${t("statsScroll")}</p>
+    ${achievements(rows, scoring, number)}
+    <dialog class="stat-help" id="stat-help" aria-labelledby="stat-help-title" aria-describedby="stat-help-text">
+      <h3 id="stat-help-title"></h3>
+      <p id="stat-help-text"></p>
+      <form method="dialog"><button class="button" autofocus>${t("close")}</button></form>
+    </dialog>
+  </section>`;
+}
+
+function achievements(rows: Standing[], scoring: ReturnType<typeof seriesScoring>, number: Intl.NumberFormat) {
+  const inverse = getParam("achievements") === "worst";
+  const { attack, defense, streak, result } = seriesAchievements(rows, scoring, inverse);
+  type TeamScoring = (typeof attack)[number]["stats"];
+  const awards = [
+    { title: inverse ? "lowestScoring" : "bestAttack", icon: icons.target, teams: attack, value: (stats: TeamScoring) => t("awardPointsPerGame", { n: number.format(stats.scored) }), sample: true },
+    { title: inverse ? "mostPointsAllowed" : "bestDefense", icon: icons.clubs, teams: defense, value: (stats: TeamScoring) => t("awardPointsPerGame", { n: number.format(stats.allowed) }), sample: true },
+    {
+      title: inverse ? "longestLosingStreak" : "longestWinStreak", icon: icons.flame, teams: streak, sample: false,
+      value: (stats: TeamScoring) => t(inverse ? "consecutiveLosses" : "consecutiveWins", {
+        n: number.format(inverse ? stats.longestLosingStreak : stats.longestStreak),
+      }),
+    },
+    {
+      title: inverse ? "biggestLoss" : "biggestWin", icon: icons.trophy, teams: result, sample: false,
+      value: (stats: TeamScoring) => (inverse ? stats.biggestLoss : stats.biggestWin)?.score,
+    },
+  ] as const;
+  if (!scoring.size) return nothing;
+
+  return html`<section class="group series-achievements" aria-labelledby="achievement-heading">
+    <div class="achievements-header">
+      <h3 class="group-title" id="achievement-heading">${statsHeadingHelp("seriesAchievements", "achievementScope")}</h3>
+      ${viewSwitcher(t("achievementView"), inverse, [
+        { value: false, label: t("achievementHighs") },
+        { value: true, label: t("achievementLows") },
+      ], (value) => setParam("achievements", value ? "worst" : null))}
+    </div>
+    ${awards.every(({ teams }) => !teams.length) ? emptyState(t("noAchievements")) : nothing}
+    <ul class="achievement-grid">
+      ${awards.filter(({ teams }) => teams.length).map(({ title, icon, teams, value, sample }) => html`<li class="achievement">
+        <h4>${t(title)}${icon()}</h4>
+        <ul>
+          ${teams.map(({ team, stats }) => html`<li class="achievement-team">
+            ${standingTeam(team)}
+            <p><strong>${value(stats)}</strong>${sample ? html` <span class="muted small">· ${t("nGames", { n: number.format(stats.count) })}</span>` : nothing}</p>
+          </li>`)}
+        </ul>
+      </li>`)}
+    </ul>
+  </section>`;
+}
+
+export function matchupStats(match: Game, games: Game[]) {
+  const scoring = seriesScoring(games, match.seriesId, match);
+  const number = new Intl.NumberFormat(LOCALES[lang.get()], { maximumFractionDigits: 1 });
+  const teams = [match.home, match.away];
+  const stats = teams.map((team) => scoring.get(team.teamId));
+  if (stats.every((row) => !row)) return nothing;
+
+  return html`<section class="group" aria-labelledby="match-stats-heading">
+    <h2 class="group-title" id="match-stats-heading">${t("matchStats")}</h2>
+    <p class="opponent-scope muted small" id="match-stats-scope">${t("matchStatsScope")}</p>
+    <div class="table-wrap">
+      <table class="opponent-table matchup-stats" aria-labelledby="match-stats-heading" aria-describedby="match-stats-scope">
+        <thead><tr>
+          <td></td>
+          ${teams.map((team) => html`<th scope="col">${team.team}</th>`)}
+        </tr></thead>
+        <tbody>
+          <tr class="stats-margin"><th scope="row">${t("avgMargin")}</th>${stats.map((row) => html`<td>${row ? scoringMargin(row.margin, number) : "–"}</td>`)}</tr>
+          <tr><th scope="row">${t("scoredPerGame")}</th>${stats.map((row) => html`<td>${row ? number.format(row.scored) : "–"}</td>`)}</tr>
+          <tr><th scope="row">${t("allowedPerGame")}</th>${stats.map((row) => html`<td>${row ? number.format(row.allowed) : "–"}</td>`)}</tr>
+          <tr><th scope="row">${t("games")}</th>${stats.map((row) => html`<td>${row?.count ?? 0}</td>`)}</tr>
+        </tbody>
+      </table>
+    </div>
+  </section>`;
 }

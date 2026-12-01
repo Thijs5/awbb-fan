@@ -5,7 +5,7 @@ import { Data, api } from "../data";
 import { splitGames } from "../format";
 import { getParam, setParam, setTitle } from "../router";
 import { favourites, t } from "../store";
-import { type Option, awaitData, gameList, segmented, standingsTable } from "../templates";
+import { type Option, awaitData, gameList, segmented, standingsView } from "../templates";
 import "./calendar-feed";
 import { AppElement } from "./base";
 
@@ -39,7 +39,7 @@ export class SeriesPage extends AppElement {
     const view = (options.find((o) => o.value === getParam("view")) ?? options[0]).value;
     const more = () => (this.limit += PAGE);
     const panel = view === "standings"
-      ? standingsTable(standings, focus)
+      ? standingsView(standings, games, series.id, focus, getParam("table") === "stats", (stats) => setParam("table", stats ? "stats" : null))
       : html`
           ${view === "upcoming" && upcoming.length && standings.some((row) => row.form.length) ? html`<p class="form-note muted small">${t("formRecent")}</p>` : ""}
           ${gameList({ games: view === "upcoming" ? upcoming : results, focus, pool: games, order: view === "upcoming" ? "asc" : "desc",

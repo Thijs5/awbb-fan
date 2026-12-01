@@ -69,3 +69,10 @@ export function teamLabel(full: string, clubName: string): string {
   const suffix = parts.length > 1 && /^[A-Z]$/.test(last) ? " " + last : "";
   return category === clubName.split(/\s+/)[0] ? full : category + suffix;
 }
+
+/** A signed scoring margin rounded to a tenth, with zero unsigned. */
+export function scoringMargin(value: number, format: Intl.NumberFormat) {
+  const rounded = Math.round(Math.abs(value) * 10) / 10;
+  const sign = rounded === 0 ? "" : value > 0 ? "+" : "−";
+  return sign + format.format(rounded);
+}

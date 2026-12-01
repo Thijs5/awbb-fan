@@ -4,7 +4,7 @@ import { hasScore, isFlagged, previousMeeting } from "../shared/games";
 import type { FormByTeam, Game, Standing } from "../shared/types";
 import { belgianToday, dayHeading, shortDate } from "./format";
 import { lang, t } from "./store";
-import { emptyState, fixtureForm, gameList, gameStatusTag, icons, iconSwitcher, logo, matchLink, previousScore, resultBadge, showMoreButton } from "./templates";
+import { emptyState, fixtureForm, gameList, gameStatusTag, icons, viewSwitcher, logo, matchLink, previousScore, resultBadge, showMoreButton } from "./templates";
 
 function opponentDetails(game: Game, atHome: boolean, extra: TemplateResult | typeof nothing, status: TemplateResult | typeof nothing = nothing, form?: Standing["form"]) {
   const opponent = atHome ? game.away : game.home;
@@ -39,7 +39,7 @@ export function teamUpcomingSchedule(opts: {
   const language = lang.get();
   return html`<div class="team-schedule">
     <div class="schedule-layout">
-      ${iconSwitcher(t("scheduleLayout"), grouped, [
+      ${viewSwitcher(t("scheduleLayout"), grouped, [
         { value: false, label: t("compactList"), icon: icons.list() },
         { value: true, label: t("groupByDate"), icon: icons.calendar() },
       ], onToggle)}

@@ -482,7 +482,7 @@ main {
   }
 }
 .chip.is-active,
-.icon-switcher button[aria-pressed="true"] > span,
+.view-switcher button[aria-pressed="true"] > span,
 .settings-panel button[aria-pressed="true"] {
   background: var(--ink);
   color: var(--bg);
@@ -491,12 +491,12 @@ main {
   border-color: var(--ink);
 }
 
-.icon-switcher {
+.view-switcher {
   position: relative;
   display: inline-flex;
   vertical-align: top;
 }
-.icon-switcher::before {
+.view-switcher::before {
   content: "";
   position: absolute;
   inset: 5px 0;
@@ -504,7 +504,7 @@ main {
   border-radius: var(--space-2);
   background: var(--surface);
 }
-.icon-switcher button {
+.view-switcher button {
   position: relative;
   display: grid;
   place-items: center;
@@ -516,26 +516,38 @@ main {
   color: var(--muted);
   cursor: pointer;
 }
-.icon-switcher button > span {
+.view-switcher button > span {
   display: grid;
   place-items: center;
   width: 38px;
   height: 28px;
   border-radius: 5px;
 }
-.icon-switcher svg {
+.view-switcher .has-label {
+  width: auto;
+  min-width: 44px;
+  padding-inline: 3px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.view-switcher .has-label > span {
+  width: auto;
+  padding-inline: 9px;
+  white-space: nowrap;
+}
+.view-switcher svg {
   width: 18px;
   height: 18px;
 }
-.icon-switcher button:focus-visible {
+.view-switcher button:focus-visible {
   outline: none;
 }
-.icon-switcher button:focus-visible > span {
+.view-switcher button:focus-visible > span {
   outline: 2px solid var(--focus);
   outline-offset: 1px;
 }
 @media (hover: hover) {
-  .icon-switcher button[aria-pressed="false"]:hover > span {
+  .view-switcher button[aria-pressed="false"]:hover > span {
     background: var(--hover);
     color: var(--ink);
   }
@@ -1045,7 +1057,7 @@ main {
   box-shadow: var(--shadow);
   overflow: hidden;
 }
-.standings {
+:is(.standings, .stats-table) {
   width: 100%;
   min-width: 440px;
   border-collapse: collapse;
@@ -1057,12 +1069,12 @@ main {
   overscroll-behavior-inline: contain;
 }
 .standings-hint {
-  margin: 0 0 6px;
+  margin: 0;
 }
 @media (min-width: 474px) {
   .standings-hint { display: none; }
 }
-.standings thead th {
+:is(.standings, .stats-table) thead th {
   font-size: 12px;
   font-weight: 600;
   text-transform: uppercase;
@@ -1072,21 +1084,21 @@ main {
   padding: 10px 6px 8px;
   border-bottom: 1px solid var(--line);
 }
-.standings tbody :is(td, th) {
+:is(.standings, .stats-table) tbody :is(td, th) {
   padding: 6px 4px;
   height: 52px;
   text-align: right;
   font-size: 15px;
 }
-.standings tbody tr + tr :is(td, th) {
+:is(.standings, .stats-table) tbody tr + tr :is(td, th) {
   border-top: 1px solid var(--line);
 }
 @media (hover: hover) {
-.standings tbody tr:hover :is(td, th) {
+:is(.standings, .stats-table) tbody tr:hover :is(td, th) {
   background: var(--hover);
 }
 }
-.standings .c-pos {
+:is(.standings, .stats-table) .c-pos {
   width: 34px;
   text-align: center;
   color: var(--muted);
@@ -1110,6 +1122,183 @@ main {
 .standings .c-form {
   width: 104px;
 }
+.standings-view {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+}
+.standings-layout {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.standings-layout .group-title {
+  padding-top: 0;
+}
+.standings-layout .view-switcher {
+  flex: none;
+}
+.stats-heading-help {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-align: start;
+  cursor: pointer;
+}
+.stats-heading-help svg {
+  flex: none;
+  color: var(--muted);
+}
+@media (hover: hover) {
+.stats-heading-help:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+}
+.series-achievements {
+  margin-block-start: var(--space-4);
+}
+.achievements-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.achievements-header .group-title {
+  padding-top: 0;
+}
+.achievements-header .view-switcher {
+  flex: none;
+}
+.series-achievements > p,
+.achievement p {
+  margin: 0;
+}
+.achievement-grid,
+.achievement ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.achievement-grid {
+  display: grid;
+  gap: var(--space-2);
+}
+@media (min-width: 540px) {
+  .achievement-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.achievement {
+  min-width: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.achievement h4 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-2);
+  font-size: 15px;
+}
+.achievement h4 svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--accent);
+}
+.achievement-team + .achievement-team {
+  margin-block-start: var(--space-2);
+}
+.achievement-team p {
+  margin-inline-start: 30px;
+  font-variant-numeric: tabular-nums;
+}
+.achievement-team strong {
+  font-weight: 600;
+}
+.stats-table :is(th, td):nth-child(n + 3) {
+  padding-inline: 5px;
+}
+.stats-table thead th:nth-child(n + 3) {
+  padding-block: 0;
+}
+.stats-table td {
+  white-space: nowrap;
+}
+.stats-table .c-team {
+  padding-inline-start: 10px;
+  text-align: left;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.stats-table th:nth-child(3) { width: 30px; }
+.stats-table th:nth-child(4) { width: 59px; }
+.stats-table th:nth-child(5) { width: 79px; }
+.stats-table th:nth-child(6) { width: 57px; }
+.stats-table th:nth-child(7) { width: 56px; }
+.stats-forfeit {
+  display: block;
+  padding-inline-start: 30px;
+  line-height: 1.25;
+}
+.stat-help-trigger {
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  text-align: inherit;
+  text-transform: inherit;
+  letter-spacing: inherit;
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+}
+@media (hover: hover) {
+.stat-help-trigger:hover {
+  color: var(--ink);
+  text-decoration-style: solid;
+}
+}
+.stat-help-trigger:focus-visible {
+  outline-offset: -2px;
+}
+.stat-help {
+  width: min(400px, calc(100% - 2 * var(--gutter)));
+  max-height: calc(100% - 2 * var(--gutter));
+  padding: var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+}
+.stat-help::backdrop {
+  background: rgb(0 0 0 / 42%);
+}
+.stat-help h3 {
+  font-family: var(--font-display);
+  font-size: 22px;
+}
+.stat-help p {
+  margin: var(--space-2) 0 var(--space-4);
+}
+.stat-help form {
+  display: flex;
+  justify-content: flex-end;
+}
+.stats-margin {
+  font-weight: 700;
+}
+
 .team-cell {
   display: flex;
   align-items: center;
@@ -1131,13 +1320,13 @@ main {
   text-underline-offset: 3px;
 }
 }
-.standings tr.is-ours :is(td, th) {
+:is(.standings, .stats-table) tr.is-ours :is(td, th) {
   background: var(--ours);
 }
-.standings tr.is-ours .team-link {
+:is(.standings, .stats-table) tr.is-ours .team-link {
   font-weight: 700;
 }
-.standings tr.is-ours .c-pos {
+:is(.standings, .stats-table) tr.is-ours .c-pos {
   box-shadow: inset 3px 0 0 var(--accent);
 }
 
@@ -1424,7 +1613,8 @@ club-logo {
   color: var(--muted);
   text-decoration: none;
 }
-.board-standing {
+.board-standing,
+.board-record {
   font-size: 13.5px;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
@@ -1485,6 +1675,14 @@ club-logo {
 .opponent-table tbody td {
   vertical-align: top;
 }
+.matchup-stats thead td:first-child {
+  width: 38%;
+  background: var(--surface-2);
+}
+.matchup-stats .stats-margin {
+  background: var(--hover);
+}
+
 .opponent-result + .opponent-result {
   margin-top: var(--space-2);
 }

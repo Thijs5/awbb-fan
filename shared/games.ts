@@ -5,6 +5,12 @@ import type { Game } from "./types";
 export const isFlagged = (g: Game) => g.status === "postponed" || g.status === "cancelled" || g.status === "stopped";
 export const hasScore = (g: Game) => g.status === "played" && g.home.score !== null && g.away.score !== null;
 
+/** Whether a fixture is known to have started before the reference match. */
+export function isBeforeMatch(game: Game, match: Game): boolean {
+  return game.id !== match.id && (game.date < match.date ||
+    (game.date === match.date && !!game.time && !!match.time && game.time < match.time));
+}
+
 export function mapsUrl(g: Game): string | null {
   const v = g.venue;
   if (v.lat != null && v.lng != null) return `https://www.google.com/maps/search/?api=1&query=${v.lat},${v.lng}`;

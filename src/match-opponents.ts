@@ -1,3 +1,4 @@
+import { isBeforeMatch } from "../shared/games";
 import type { Game, Side } from "../shared/types";
 
 type Result = {
@@ -28,9 +29,7 @@ export function commonOpponents(match: Game, games: Game[]) {
   const byOpponent = new Map<number, Comparison>();
 
   for (const game of games) {
-    if (game.id === match.id || seen.has(game.id) || game.seriesId !== match.seriesId || game.status !== "played") continue;
-    if (game.date > match.date ||
-      (game.date === match.date && (!game.time || !match.time || game.time >= match.time))) continue;
+    if (seen.has(game.id) || game.seriesId !== match.seriesId || game.status !== "played" || !isBeforeMatch(game, match)) continue;
     const { home, away } = game;
     if (home.score === null || away.score === null || home.forfeit || away.forfeit) continue;
 

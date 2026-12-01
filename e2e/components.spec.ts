@@ -24,6 +24,10 @@ test("the component gallery uses interactive examples and the app theme", async 
   await expect(multiFilter.getByRole("button", { name: "Liège" })).toHaveAttribute("aria-pressed", "true");
   await gallery.getByRole("tab", { name: /À venir/ }).click();
   await expect(gallery.getByRole("tab", { name: /À venir/ })).toHaveAttribute("aria-selected", "true");
+  const achievementSwitch = controls.getByRole("group", { name: "Vue des distinctions" });
+  await expect(achievementSwitch.getByRole("button", { name: "Points forts" })).toHaveAttribute("aria-pressed", "true");
+  await achievementSwitch.getByRole("button", { name: "Points faibles" }).press("Space");
+  await expect(achievementSwitch.getByRole("button", { name: "Points faibles" })).toHaveAttribute("aria-pressed", "true");
   await controls.getByTestId("set-favourite").click();
   await expect(controls.getByTestId("fav-badge")).toBeVisible();
   const teamFavourite = gallery.getByRole("region", { name: "Équipe", exact: true });
@@ -36,6 +40,8 @@ test("the component gallery uses interactive examples and the app theme", async 
   await page.evaluate(() => document.fonts.ready);
   await page.evaluate(() => scrollTo(0, 0));
   await page.screenshot({ path: `${shots}/70-component-gallery.png`, animations: "disabled" });
+  if (isDesktop(info)) await achievementSwitch.getByRole("button", { name: "Points forts" }).hover();
+  await controls.screenshot({ ...sectionShot, path: `${shots}/70c-component-controls.png` });
   if (isDesktop(info)) {
     const directory = gallery.getByRole("region", { name: "Annuaire" });
     await directory.scrollIntoViewIfNeeded();

@@ -5,6 +5,8 @@ import { meetings, previousMeeting } from "../shared/games";
 import type { Game } from "../shared/types";
 import { initials, teamLabel } from "../src/format";
 import { kitColourLabel } from "../src/kit-colours";
+import { games as galleryGames, standings as galleryStandings } from "../src/elements/component-examples";
+import { seriesAchievements, seriesScoring } from "../src/series-stats";
 import { commonOpponents } from "../src/match-opponents";
 
 const side = (teamId: number, score: number | null) => ({
@@ -97,5 +99,28 @@ describe("common opponents", () => {
     ];
     expect(commonOpponents(matchup, games.slice(0, 5)).summary).toBeNull();
     expect(commonOpponents(matchup, games).summary).toEqual({ home: -5, away: 3 });
+  });
+});
+
+describe("series achievements", () => {
+  it("uses chronological results and keeps every tied leader", () => {
+    const first = galleryGames[0];
+    const game = (id: number, home: number, away: number) => ({
+      ...first, id, date: `2026-10-0${id}`,
+      home: { ...first.home, score: home },
+      away: { ...first.away, score: away },
+    });
+    const results = [game(1, 80, 60), game(3, 60, 80), game(2, 80, 60), game(4, 60, 80)];
+    const awards = seriesAchievements(galleryStandings, seriesScoring(results, first.seriesId));
+    expect(awards.attack.map(({ stats }) => stats.scored)).toEqual([70, 70]);
+    expect(awards.defense.map(({ stats }) => stats.allowed)).toEqual([70, 70]);
+    expect(awards.streak.map(({ stats }) => stats.longestStreak)).toEqual([2, 2]);
+    expect(awards.result.map(({ stats }) => stats.biggestWin?.score)).toEqual(["80–60", "80–60"]);
+
+    const inverse = seriesAchievements(galleryStandings, seriesScoring(results, first.seriesId), true);
+    expect(inverse.attack.map(({ stats }) => stats.scored)).toEqual([70, 70]);
+    expect(inverse.defense.map(({ stats }) => stats.allowed)).toEqual([70, 70]);
+    expect(inverse.streak.map(({ stats }) => stats.longestLosingStreak)).toEqual([2, 2]);
+    expect(inverse.result.map(({ stats }) => stats.biggestLoss?.score)).toEqual(["60–80", "60–80"]);
   });
 });

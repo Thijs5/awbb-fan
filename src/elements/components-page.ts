@@ -5,7 +5,7 @@ import { t } from "../store";
 import { teamResultList, teamUpcomingSchedule } from "../team-games";
 import {
   awaitData, chips, clubHeading, clubRowLink, emptyState, favouriteAction, gameCard, gameList, icons, kit,
-  linkedRow, logo, multiChips, offlineNote, searchField, segmented, standingsTable,
+  linkedRow, logo, matchupStats, multiChips, offlineNote, searchField, segmented, standingsView, viewSwitcher,
 } from "../templates";
 import { AppElement } from "./base";
 import { auderghem, games, runners, seriesId, standings } from "./component-examples";
@@ -29,6 +29,8 @@ export class ComponentsPage extends AppElement {
     league: { state: true },
     selected: { state: true },
     view: { state: true },
+    showStats: { state: true },
+    showWorst: { state: true },
     favourite: { state: true },
     savedTeam: { state: true },
     limit: { state: true },
@@ -40,6 +42,8 @@ export class ComponentsPage extends AppElement {
   private league: string | null = null;
   private selected: string[] = ["Bxl-BW"];
   private view: "results" | "upcoming" = "results";
+  private showStats = false;
+  private showWorst = false;
   private favourite = false;
   private savedTeam = false;
   private limit = 2;
@@ -76,6 +80,13 @@ export class ComponentsPage extends AppElement {
           { value: "results", label: t("results") },
           { value: "upcoming", label: t("upcoming") },
         ], (value) => (this.view = value), html`<div class="day-games">${gameCard(games[this.view === "upcoming" ? 1 : 0])}</div>`)}
+        <div class="component-inline">
+          <span>${t("achievementView")}</span>
+          ${viewSwitcher(t("achievementView"), this.showWorst, [
+            { value: false, label: t("achievementHighs") },
+            { value: true, label: t("achievementLows") },
+          ], (value) => (this.showWorst = value))}
+        </div>
         ${favouriteAction(this.favourite, () => (this.favourite = !this.favourite))}
         <div class="component-settings"><span>${t("settings")}</span><settings-picker></settings-picker></div>
       `)}
@@ -107,7 +118,8 @@ export class ComponentsPage extends AppElement {
         })}
       `)}
       ${section("head-to-head-example", t("headToHead"), html`<div class="day-games">${gameCard(games[0], { showOutcomes: true })}</div>`)}
-      ${section("standings", t("standings"), html`${standingsTable(standings, focus)}`)}
+      ${section("standings", t("standings"), standingsView(standings, games, seriesId, focus, this.showStats, (value) => (this.showStats = value)))}
+      ${matchupStats(games[1], games)}
       ${section("calendar", t("componentCalendars"), html`
         <calendar-feed .path=${`/ics/series/${seriesId}.ics`} .note=${t("calendarTextSeries")}></calendar-feed>
         <calendar-feed .path=${`/ics/club/${auderghem.id}.ics`}></calendar-feed>

@@ -3,12 +3,12 @@ import { html, nothing } from "lit";
 import { address, hasScore, mapsUrl, meetings } from "../../shared/games";
 import type { Game, SeriesDetail, Side, Standing, Venue } from "../../shared/types";
 import { Data, api } from "../data";
-import { dayHeading, shortDate } from "../format";
+import { dayHeading, scoringMargin, shortDate } from "../format";
 import { LOCALES } from "../i18n";
 import { commonOpponents } from "../match-opponents";
 import { setTitle } from "../router";
 import { lang, t } from "../store";
-import { awaitData, emptyState, formBadges, gameList, gameStatusTag, icons, kit, logo, scoreOutcome } from "../templates";
+import { awaitData, emptyState, formBadges, gameList, gameStatusTag, icons, kit, logo, matchupStats, scoreOutcome } from "../templates";
 import { AppElement } from "./base";
 
 function teamKit(side: Side, role: "home" | "away") {
@@ -73,6 +73,11 @@ export class MatchPage extends AppElement {
         <a class="board-team" href=${appPath(`/team/${s.teamId}`)}>${s.team}</a>
         ${s.clubId && s.club && !s.team.startsWith(s.club) ? html`<a class="board-club" href=${appPath(`/club/${s.clubId}`)}>${s.club}</a>` : nothing}
         ${standing ? html`<span class="board-standing">${t("currentRank")} #${standing.position} · ${standing.points} ${t("pointsShort").toLowerCase()}</span>` : nothing}
+        ${standing && standing.played > 0 ? html`<span class="board-record">
+          ${t("winLossRecord", { wins: String(standing.wins), losses: String(standing.losses) })}
+          ${standing.draws ? html` · ${standing.draws}${t("resultDraw")}` : nothing}
+          ${standing.forfeits ? html` · ${t(standing.forfeits === 1 ? "oneForfeit" : "forfeitCount", { n: String(standing.forfeits) })}` : nothing}
+        </span>` : nothing}
         ${standing?.form.length ? html`<span class="board-form"><span>${t("form")}</span>${formBadges(standing.form)}</span>` : nothing}
       </div>
       ${played || s.forfeit ? html`<div class="board-result">
@@ -127,6 +132,8 @@ export class MatchPage extends AppElement {
         </details>
       </div>
 
+      ${matchupStats(game, games)}
+
       <section class="group" data-testid="head-to-head">
         <h2 class="group-title">${t("headToHead")}</h2>
         ${gameList({
@@ -146,7 +153,7 @@ export class MatchPage extends AppElement {
   private opponentComparison(match: Game, games: Game[]) {
     const { rows, summary } = commonOpponents(match, games);
     const language = lang.get();
-    const margin = new Intl.NumberFormat(LOCALES[language], { signDisplay: "exceptZero", maximumFractionDigits: 1 });
+    const margin = new Intl.NumberFormat(LOCALES[language], { maximumFractionDigits: 1 });
     return html`<section class="group" aria-labelledby="common-opponents">
       <h2 class="group-title" id="common-opponents">${t("commonOpponents")}</h2>
       ${rows.length ? html`
@@ -177,8 +184,8 @@ export class MatchPage extends AppElement {
             </tbody>
             ${summary ? html`<tfoot><tr>
               <th scope="row">${t("commonOpponentMargin")}<span>${t("commonOpponentCount", { n: String(rows.length) })}</span></th>
-              <td>${margin.format(summary.home)}</td>
-              <td>${margin.format(summary.away)}</td>
+              <td>${scoringMargin(summary.home, margin)}</td>
+              <td>${scoringMargin(summary.away, margin)}</td>
             </tr></tfoot>` : nothing}
           </table>
         </div>` : emptyState(t("noCommonOpponents"))}

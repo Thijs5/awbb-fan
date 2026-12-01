@@ -5,7 +5,7 @@ import { Data, api } from "../data";
 import { belgianToday, splitGames } from "../format";
 import { getParam, setParam, setTitle } from "../router";
 import { isTeamFavourite, t, toggleTeamFavourite, type FavouriteTeam } from "../store";
-import { type Option, awaitData, clubHeading, favouriteAction, segmented, standingsTable } from "../templates";
+import { type Option, awaitData, clubHeading, favouriteAction, segmented, standingsView } from "../templates";
 import { AppElement } from "./base";
 import "./calendar-feed";
 import { teamResultList, teamUpcomingSchedule } from "../team-games";
@@ -91,7 +91,7 @@ export class TeamPage extends AppElement {
     const grouped = getParam("layout") === "grouped";
     const seriesForms = this.opponentForm.use(view === "upcoming" ? upcoming : [], this.limit);
     const panel = html`
-      ${standings ? awaitData(standings, (s) => s.series.id === main?.id ? standingsTable(s.standings, focus) : nothing) : nothing}
+      ${standings ? awaitData(standings, (s) => s.series.id === main?.id ? standingsView(s.standings, s.games, s.series.id, focus, getParam("table") === "stats", (stats) => setParam("table", stats ? "stats" : null)) : nothing) : nothing}
       ${view === "upcoming" ? teamUpcomingSchedule({
         games: upcoming, pool: games, teamId: team.id, grouped, seriesForms, limit: this.limit, onMore: more,
         onToggle: () => setParam("layout", grouped ? null : "grouped"),
