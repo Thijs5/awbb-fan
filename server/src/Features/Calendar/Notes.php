@@ -4,17 +4,14 @@ declare(strict_types=1);
 
 namespace AwbbFan\Features\Calendar;
 
+use AwbbFan\Awbb\Game;
+
 /** Event title and notes: as much useful information as possible, per language. */
 final class Notes
 {
     public static function isFlagged(array $g): bool
     {
         return in_array($g['status'], ['postponed', 'cancelled', 'stopped'], true);
-    }
-
-    public static function hasScore(array $g): bool
-    {
-        return $g['status'] === 'played' && $g['home']['score'] !== null && $g['away']['score'] !== null;
     }
 
     public static function address(array $g): string
@@ -41,7 +38,7 @@ final class Notes
         $key = $pair($g);
         $best = null;
         foreach ($pool as $x) {
-            if ($x['id'] === $g['id'] || !self::hasScore($x) || $pair($x) !== $key) {
+            if ($x['id'] === $g['id'] || !Game::hasScore($x) || $pair($x) !== $key) {
                 continue;
             }
             if ($x['date'] > $g['date'] || ($x['date'] === $g['date'] && ($x['time'] ?? '') >= ($g['time'] ?? ''))) {
@@ -59,7 +56,7 @@ final class Notes
         $w = Words::for($lang);
         $home = $g['home'];
         $away = $g['away'];
-        if (self::hasScore($g)) {
+        if (Game::hasScore($g)) {
             $ff = $home['forfeit'] || $away['forfeit'] ? " ({$w['forfeit']})" : '';
             $text = "{$home['team']} {$home['score']}–{$away['score']} {$away['team']}$ff";
         } else {
@@ -82,7 +79,7 @@ final class Notes
         ]));
         $lines[] = '';
 
-        if (self::hasScore($g)) {
+        if (Game::hasScore($g)) {
             $ff = $g['home']['forfeit'] || $g['away']['forfeit'] ? " ({$w['forfeit']})" : '';
             $lines[] = "{$w['result']}: {$g['home']['team']} {$g['home']['score']}–{$g['away']['score']} {$g['away']['team']}$ff";
         } else {

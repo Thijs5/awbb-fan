@@ -1,6 +1,6 @@
 import { appPath } from "../paths";
 import { html, nothing } from "lit";
-import { address, hasScore, isWinningSide, mapsUrl, meetings } from "../../shared/games";
+import { address, directionsUrl, hasScore, isWinningSide, meetings } from "../../shared/games";
 import type { Game, SeriesDetail, Side, Standing, Venue } from "../../shared/types";
 import { Data, api } from "../data";
 import { dayHeading, scoringMargin, shortDate } from "../format";
@@ -8,7 +8,7 @@ import { LOCALES } from "../i18n";
 import { commonOpponents } from "../match-opponents";
 import { getParam, setParam, setTitle, visibleLimit } from "../router";
 import { lang, t } from "../store";
-import { awaitData, emptyState, formBadges, gameList, gameStatusTag, kitSwatches, logo, matchupStats, scoreOutcome } from "../templates";
+import { awaitData, emptyState, formBadges, gameList, gameStatusTag, kitSwatches, logo, matchupStats, scoreOutcome, shareMatchButton } from "../templates";
 import { AppElement } from "./base";
 import "./calendar-feed";
 import "./copy-button";
@@ -70,20 +70,23 @@ export class MatchPage extends AppElement {
     const played = hasScore(game);
     const h2h = meetings(game, games).filter((g) => g.id !== game.id);
     const limit = visibleLimit(50);
-    const maps = mapsUrl(game);
+    const maps = directionsUrl(game);
     const addr = address(game);
     const map = this.venueMap(game.venue);
     const time = game.status === "scheduled" || played ? game.time : null;
     return html`
-      <header class="series-head">
-        <h1 class="visually-hidden">${game.home.team} – ${game.away.team}</h1>
-        <p class="eyebrow">
-          <a href=${appPath(`/series/${series.id}`)}>${series.name}</a>${game.round ? html`<span aria-hidden="true"> · </span>${t("round")} ${game.round}` : nothing}
-        </p>
-        <p class="match-date">
-          ${dayHeading(game.date, lang.get(), { today: t("today"), tomorrow: t("tomorrow") })}
-          ${time ? html`· <time datetime=${game.date + "T" + time}>${time}</time>` : nothing}
-        </p>
+      <header class="series-head match-heading">
+        <div>
+          <h1 class="visually-hidden">${game.home.team} – ${game.away.team}</h1>
+          <p class="eyebrow">
+            <a href=${appPath(`/series/${series.id}`)}>${series.name}</a>${game.round ? html`<span aria-hidden="true"> · </span>${t("round")} ${game.round}` : nothing}
+          </p>
+          <p class="match-date">
+            ${dayHeading(game.date, lang.get(), { today: t("today"), tomorrow: t("tomorrow") })}
+            ${time ? html`· <time datetime=${game.date + "T" + time}>${time}</time>` : nothing}
+          </p>
+        </div>
+        ${shareMatchButton(location.href, maps)}
       </header>
 
       <section class="board" data-testid="scoreboard">

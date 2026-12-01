@@ -36,7 +36,7 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
   if (request.method !== "GET" || url.origin !== location.origin || !url.pathname.startsWith(BASE)) return;
   const path = url.pathname.slice(BASE.length);
-  if (request.mode === "navigate" && !/^(?:api|ics|img|logos|assets|server|data)(?:\/|$)/.test(path) && !path.includes(".")) {
+  if (request.mode === "navigate" && !/^(?:api|ics|img|social|logos|assets|server|data)(?:\/|$)/.test(path) && !path.includes(".")) {
     event.respondWith(shellResponse(INDEX, request));
     return;
   }

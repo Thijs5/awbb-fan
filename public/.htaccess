@@ -8,7 +8,10 @@ DirectoryIndex index.html
   RewriteRule ^(server|data)(/|$) - [F,L]
 
   # Backend
-  RewriteRule ^(api|ics|img)/ app.php [L,QSA]
+  RewriteRule ^(api|ics|img|social)/ app.php [L,QSA]
+
+  # Public pages include social metadata in the initial HTML.
+  RewriteRule ^(?:|clubs|competitions|search|components|(?:club|team|series)/[0-9]{1,9}|match/[0-9]{1,9}/[0-9]{1,9})$ app.php [L]
 
   # Single-page app: unknown paths get index.html
   RewriteCond %{REQUEST_FILENAME} !-f

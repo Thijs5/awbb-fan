@@ -62,7 +62,8 @@ behind a reverse proxy with HTTPS (needed for the service worker and calendar
 subscriptions on iOS).
 
 Without Docker: any host with PHP ≥ 8.2 and the `pdo_sqlite`, `curl` and
-(optionally) `gd` + `intl` extensions. Upload the contents of `dist/`
+(optionally) `gd` + `intl` extensions. GD with JPEG and FreeType support
+enables page-specific social preview images. Upload the contents of `dist/`
 (`npm run build`) plus the `server/` folder into the web root; Apache with
 `mod_rewrite` uses the included `.htaccess`. Settings can go in
 `server/config.php` (see `server/src/Infrastructure/Config.php`).

@@ -13,6 +13,8 @@ use AwbbFan\Features\Meta\ShowMeta;
 use AwbbFan\Features\Series\ListSeries;
 use AwbbFan\Features\Series\ShowSeries;
 use AwbbFan\Features\Series\ShowForm;
+use AwbbFan\Features\Share\PreviewImage;
+use AwbbFan\Features\Share\ShowPage;
 use AwbbFan\Features\Teams\ShowTeam;
 use AwbbFan\Http\Request;
 use AwbbFan\Http\Response;
@@ -28,6 +30,8 @@ $config = Config::load();
 $cache = new Cache($config->dataDir . '/cache.sqlite');
 $upstream = new Upstream($config, $cache);
 $awbb = new Queries($upstream, $cache);
+$webRoot = dirname(__DIR__);
+$page = new ShowPage($awbb, new PreviewImage($webRoot), $webRoot . '/index.html');
 
 $router = (new Router())
     ->get('/api/meta', new ShowMeta($awbb))
@@ -41,6 +45,12 @@ $router = (new Router())
     ->get('/ics/team/{id}.ics', new CalendarFeed($awbb, 'team'))
     ->get('/ics/series/{id}.ics', new CalendarFeed($awbb, 'series'))
     ->get('/ics/game/{seriesId}/{id}.ics', new CalendarFeed($awbb, 'game'))
+    ->getRegex('#^/(?:clubs|competitions|search|components)?$#', $page)
+    ->get('/club/{id}', $page)
+    ->get('/team/{id}', $page)
+    ->get('/series/{id}', $page)
+    ->get('/match/{seriesId}/{game}', $page)
+    ->getRegex('#^/social/(?P<image>home|clubs|competitions|search|components|(?:club|team|series)/(?P<id>\d{1,9})|match/(?P<seriesId>\d{1,9})/(?P<game>\d{1,9}))\.jpg$#', $page)
     ->getRegex('#^/img/(?P<path>uploads\d*/[\w./%-]+\.(?:png|jpe?g|gif|webp|svg))$#i', new ServeLogo($cache, $upstream, $config));
 
 $request = Request::fromGlobals();

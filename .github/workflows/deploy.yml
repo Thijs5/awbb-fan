@@ -105,6 +105,9 @@ jobs:
           asset=$(grep -oE '/awbb/assets/index-[A-Za-z0-9_-]+\.js' "$RUNNER_TEMP/awbb-index.html")
           curl --fail --silent --show-error --retry 3 --max-time 30 "$app/" > "$RUNNER_TEMP/awbb-http.html"
           grep -Fq "$asset" "$RUNNER_TEMP/awbb-http.html"
+          grep -Fq '/social/home.jpg?v=' "$RUNNER_TEMP/awbb-http.html"
+          curl --fail --silent --show-error --max-time 30 "$app/social/home.jpg" -o "$RUNNER_TEMP/awbb-preview.jpg"
+          test "$(file --brief --mime-type "$RUNNER_TEMP/awbb-preview.jpg")" = image/jpeg
           curl --fail --silent --show-error --max-time 30 "${app%/awbb}$asset" >/dev/null
           curl --fail --silent --show-error --max-time 30 "$app/api/meta" | jq -e '.seasons | length > 0' >/dev/null
           status=$(curl --silent --show-error --max-time 15 --output /dev/null --write-out '%{http_code}' "$app/server/app.php")

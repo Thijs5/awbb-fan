@@ -15,11 +15,10 @@ export function isBeforeMatch(game: Game, match: Game): boolean {
     (game.date === match.date && !!game.time && !!match.time && game.time < match.time));
 }
 
-export function mapsUrl(g: Game): string | null {
-  const v = g.venue;
-  if (v.lat != null && v.lng != null) return `https://www.google.com/maps/search/?api=1&query=${v.lat},${v.lng}`;
-  const q = [v.name, v.street, [v.zip, v.city].filter(Boolean).join(" ")].filter(Boolean).join(", ");
-  return q ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}` : null;
+export function directionsUrl(g: Game): string | null {
+  const { lat, lng } = g.venue;
+  const place = lat != null && lng != null ? `${lat},${lng}` : address(g);
+  return place ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(place)}` : null;
 }
 
 export function address(g: Game): string {

@@ -284,6 +284,12 @@ export function matchLink(game: Game, label = `${game.home.team} – ${game.away
   return html`<a class="game-link" href=${appPath(`/match/${game.seriesId}/${game.id}`)} aria-label=${label}>${icons.chevron()}</a>`;
 }
 
+export function shareMatchButton(matchUrl: string, directions: string | null) {
+  const message = directions ? `${matchUrl}\n\n${t("directions")}\n${directions}` : matchUrl;
+  return html`<copy-button .value=${message} .shareLabel=${t("shareMatch")} .label=${t("copyShareMessage")}
+    .copiedLabel=${t("shareMessageCopied")} .testId=${"share-match"}></copy-button>`;
+}
+
 export function gameStatusTag(game: Game) {
   return isFlagged(game)
     ? html`<span class="tag tag-warn">${t(game.status as "postponed" | "stopped" | "cancelled")}</span>`

@@ -7,6 +7,7 @@ export class CopyButton extends AppElement {
     value: { type: String },
     label: { type: String },
     copiedLabel: { type: String },
+    shareLabel: { type: String },
     iconOnly: { type: Boolean },
     testId: { type: String },
     copiedValue: { state: true },
@@ -15,6 +16,7 @@ export class CopyButton extends AppElement {
   value = "";
   label = "";
   copiedLabel = "";
+  shareLabel = "";
   iconOnly = false;
   testId = "";
   private copiedValue: string | null = null;
@@ -28,6 +30,14 @@ export class CopyButton extends AppElement {
 
   private async copy() {
     const value = this.value;
+    if (this.canShare(value)) {
+      try {
+        await navigator.share({ text: value });
+        return;
+      } catch (error) {
+        if (error instanceof DOMException && error.name === "AbortError") return;
+      }
+    }
     try {
       await navigator.clipboard.writeText(value);
     } catch {
@@ -40,9 +50,13 @@ export class CopyButton extends AppElement {
     this.resetTimer = setTimeout(() => (this.copiedValue = null), 2500);
   }
 
+  private canShare(value: string) {
+    return !!this.shareLabel && typeof navigator.share === "function" && navigator.canShare?.({ text: value }) !== false;
+  }
+
   render() {
     const copied = this.copiedValue === this.value;
-    const feedback = copied ? this.copiedLabel : this.label;
+    const feedback = copied ? this.copiedLabel : this.canShare(this.value) ? this.shareLabel : this.label;
     return html`<button type="button" class=${this.iconOnly ? "button copy-icon" : "button"}
       aria-label=${this.iconOnly ? this.label : nothing} title=${this.iconOnly ? feedback : nothing}
       ?data-copied=${copied} data-testid=${this.testId || nothing} @click=${this.copy}>

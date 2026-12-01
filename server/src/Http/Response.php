@@ -45,16 +45,21 @@ final class Response
         if ($this->status === 200) {
             header("ETag: $etag");
         }
-        $body = $notModified || $method === 'HEAD' ? '' : $this->body;
-        header('Content-Length: ' . strlen($body));
-        echo $body;
+        if (!function_exists('fastcgi_finish_request')) {
+            header('Connection: close');
+        }
+        if (!$notModified) {
+            header('Content-Length: ' . strlen($this->body));
+            if ($method !== 'HEAD') {
+                echo $this->body;
+            }
+        }
 
         // Finish the HTTP response before deferred work runs.
         if (function_exists('fastcgi_finish_request')) {
             fastcgi_finish_request();
         } else {
             ignore_user_abort(true);
-            header('Connection: close');
             while (ob_get_level() > 0) {
                 ob_end_flush();
             }

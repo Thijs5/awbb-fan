@@ -15,8 +15,8 @@ RUN AWBB_BASE="$AWBB_BASE" npx vite build
 # ---- runtime: Apache + PHP, SQLite cache in a volume ----
 FROM php:8.4-apache AS runtime
 RUN apt-get update \
- && apt-get install -y --no-install-recommends libwebp-dev libpng-dev libjpeg62-turbo-dev libicu-dev \
- && docker-php-ext-configure gd --with-webp --with-jpeg \
+ && apt-get install -y --no-install-recommends libwebp-dev libpng-dev libjpeg62-turbo-dev libfreetype6-dev libicu-dev \
+ && docker-php-ext-configure gd --with-webp --with-jpeg --with-freetype \
  && docker-php-ext-install -j"$(nproc)" gd intl \
  && rm -rf /var/lib/apt/lists/* \
  && a2enmod rewrite headers deflate \

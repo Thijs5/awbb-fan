@@ -1,11 +1,13 @@
 import { html, type TemplateResult } from "lit";
+import { directionsUrl } from "../../shared/games";
 import { belgianToday } from "../format";
+import { appPath } from "../paths";
 import { getParam, setParam, setTitle, visibleLimit } from "../router";
 import { t } from "../store";
 import { filteredTeamLink, teamResultList, teamUpcomingSchedule } from "../team-games";
 import {
   awaitData, chips, clubHeading, clubRowLink, clubRowSubtitle, emptyState, favouriteToggle, gameCard, gameList, icons, kit, kitSwatches,
-  linkedRow, logo, matchupStats, multiChips, offlineNote, searchField, segmented, standingsView, viewSwitcher,
+  linkedRow, logo, matchupStats, multiChips, offlineNote, searchField, segmented, shareMatchButton, standingsView, viewSwitcher,
 } from "../templates";
 import { AppElement } from "./base";
 import { auderghem, games, runners, seriesId, standings } from "./component-examples";
@@ -74,6 +76,7 @@ export class ComponentsPage extends AppElement {
           <span>BW111037</span>
           <copy-button .value=${"BW111037"} .label=${t("copyGameNo")} .copiedLabel=${t("gameNoCopied")} .iconOnly=${true}></copy-button>
         </div>
+        ${shareMatchButton(new URL(appPath(`/match/${seriesId}/${games[1].id}`), location.origin).href, directionsUrl(games[1]))}
         ${chips(t("league"), league, [{ value: null, label: t("allProvinces") }, ...leagues], (value) => setParam("league", value))}
         ${multiChips(t("clubs"), t("allProvinces"), selected, leagues, (value) =>
           setParam("leagues", value.length === 1 && value[0] === "Bxl-BW" ? null : value.join(",") || "all"))}
