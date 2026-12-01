@@ -80,7 +80,6 @@ jobs:
             echo "::error::Check the production FTPS variables and password."
             exit 1
           fi
-          destination="${FTP_PATH%/}"
           mv index.html "$RUNNER_TEMP/awbb-index.html"
           lftp --env-password -u "$FTP_USERNAME" "ftp://$FTP_HOST:$FTP_PORT" <<LFTP
           set cmd:fail-exit yes
@@ -90,9 +89,9 @@ jobs:
           set ssl:ca-file "$RUNNER_TEMP/ftps-ca-bundle.pem"
           set net:timeout 25
           set net:max-retries 2
-          mkdir -p "${destination:-/}"
-          mirror --reverse --parallel=4 . "${destination:-/}"
-          put "$RUNNER_TEMP/awbb-index.html" -o "$destination/index.html"
+          cd "$FTP_PATH"
+          mirror --reverse --parallel=4 . .
+          put "$RUNNER_TEMP/awbb-index.html" -o index.html
           bye
           LFTP
 
