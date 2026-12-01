@@ -112,7 +112,7 @@ export class TeamPage extends AppElement {
       ${view === "upcoming" ? gameList({ games: upcoming, focus, pool: games, order: "asc", empty: t("noUpcoming"), limit: this.limit, onMore: more }) : nothing}
       ${view === "results" ? teamResultList(results, team.id, today, this.limit, more) : nothing}
 
-      <calendar-feed .path=${`/ics/team/${team.id}.ics`} .note=${t("calendarTextTeam", { team: team.name })}></calendar-feed>
+      <calendar-feed .path=${`/ics/team/${team.id}.ics`} .feedName=${team.full || team.name} .note=${t("calendarTextTeam", { team: team.name })}></calendar-feed>
     `;
   }
 }

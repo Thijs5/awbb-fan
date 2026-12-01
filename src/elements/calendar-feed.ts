@@ -9,12 +9,14 @@ export class CalendarFeed extends AppElement {
 
   static properties = {
     path: { type: String },
+    feedName: { type: String },
     note: { type: String },
     copiedUrl: { state: true },
     expanded: { state: true },
   };
 
   path = "";
+  feedName = "AWBB";
   note: string | null = null;
   private copiedUrl: string | null = null;
   private expanded = false;
@@ -61,6 +63,9 @@ export class CalendarFeed extends AppElement {
     const sep = this.path.includes("?") ? "&" : "?";
     const https = `${location.origin}${appPath(this.path)}${sep}lang=${lang.get()}`;
     const webcal = https.replace(/^https?:/, "webcal:");
+    // Keep Copy link available if a provider or device ignores the handoff.
+    const google = `https://calendar.google.com/calendar/render?cid=${encodeURIComponent(webcal)}`;
+    const outlook = `/calendar/0/addfromweb/?url=${encodeURIComponent(webcal)}&name=${encodeURIComponent(this.feedName)}`;
     const copied = this.copiedUrl === https;
     return html`<aside class="calendar-card" aria-label=${t("calendarTitle")} @keydown=${this.closeOnEscape}>
       <div class="calendar-icon" aria-hidden="true">${icons.calendar()}</div>
@@ -80,13 +85,13 @@ export class CalendarFeed extends AppElement {
             ${this.provider("apple", t("calendarApple"), webcal)}
           </li>
           <li>
-            ${this.provider("google", t("calendarGoogle"), "https://calendar.google.com/calendar/u/0/r/settings/addbyurl", true)}
+            ${this.provider("google", t("calendarGoogle"), google, true)}
             <p>${t("calendarGoogleHelp")}</p>
           </li>
           <li>
-            ${this.provider("outlook", "Outlook", "https://outlook.live.com/calendar/", true)}
+            ${this.provider("outlook", "Outlook", `https://outlook.live.com${outlook}`, true)}
             <p>${t("calendarOutlookHelp")}</p>
-            <p><a href="https://outlook.office.com/calendar/" target="_blank" rel="noopener">${t("calendarOutlookWork")} <span aria-hidden="true">↗</span></a></p>
+            <p><a href=${`https://outlook.office.com${outlook}`} target="_blank" rel="noopener">${t("calendarOutlookWork")} <span aria-hidden="true">↗</span></a></p>
           </li>
         </ul>
       </div>

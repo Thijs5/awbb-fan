@@ -113,6 +113,7 @@ export class ClubPage extends AppElement {
         : nothing}
 
       <calendar-feed
+        .feedName=${selected.length === 1 ? selected[0].full : club.name}
         .path=${selected.length === 1
           ? `/ics/team/${selected[0].id}.ics`
           : selected.length

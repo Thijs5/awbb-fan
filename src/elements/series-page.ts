@@ -57,7 +57,7 @@ export class SeriesPage extends AppElement {
       ${view === "upcoming"
         ? gameList({ games: upcoming, focus, pool: games, order: "asc", empty: t("noUpcoming"), showSeries: false, limit: this.limit, onMore: more })
         : ""}
-      <calendar-feed .path=${`/ics/series/${series.id}.ics`} .note=${t("calendarTextSeries")}></calendar-feed>
+      <calendar-feed .path=${`/ics/series/${series.id}.ics`} .feedName=${series.name} .note=${t("calendarTextSeries")}></calendar-feed>
     `;
   }
 }

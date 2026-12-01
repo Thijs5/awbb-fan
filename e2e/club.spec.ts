@@ -108,6 +108,10 @@ test.describe("favourite club", () => {
     );
     await expect(page.getByTestId("calendar-default")).toHaveAttribute("href", new RegExp(`${TEAM}`));
     await shot(page, info, "13c-club-multi-team", { fullPage: false });
+    await page.getByTestId("subscribe").click();
+    const filteredFeed = await page.getByTestId("calendar-default").getAttribute("href");
+    const outlookHandoff = new URL((await page.getByRole("link", { name: "Outlook", exact: true }).getAttribute("href"))!);
+    expect(outlookHandoff.searchParams.get("url")).toBe(filteredFeed);
 
     // the selection survives a reload (shareable link)
     await page.reload();
@@ -138,10 +142,18 @@ test.describe("favourite club", () => {
     await expect(subscribe).toHaveAttribute("aria-expanded", "true");
     await expect(defaultApp).toBeVisible();
     await expect(defaultApp).toHaveAttribute("href", new RegExp(`^webcal://.+/ics/club/${CLUB}\\.ics\\?lang=fr$`));
+    const feed = await defaultApp.getAttribute("href");
     const google = card.getByRole("link", { name: "Google Agenda" });
-    await expect(google).toHaveAttribute("href", "https://calendar.google.com/calendar/u/0/r/settings/addbyurl");
-    await expect(card.getByRole("link", { name: "Outlook", exact: true })).toHaveAttribute("href", "https://outlook.live.com/calendar/");
-    await expect(card.getByRole("link", { name: "Outlook professionnel ou scolaire" })).toHaveAttribute("href", "https://outlook.office.com/calendar/");
+    const googleHref = new URL((await google.getAttribute("href"))!);
+    expect(googleHref.origin + googleHref.pathname).toBe("https://calendar.google.com/calendar/render");
+    expect(googleHref.searchParams.get("cid")).toBe(feed);
+    for (const [label, host] of [["Outlook", "outlook.live.com"], ["Outlook professionnel ou scolaire", "outlook.office.com"]]) {
+      const link = card.getByRole("link", { name: label, exact: true });
+      const href = new URL((await link.getAttribute("href"))!);
+      expect(href.origin + href.pathname).toBe(`https://${host}/calendar/0/addfromweb/`);
+      expect(href.searchParams.get("url")).toBe(feed);
+      expect(href.searchParams.get("name")).toBe("CRBB The Runners");
+    }
     for (const icon of await card.locator(".calendar-provider img").all()) {
       await expect(icon).toHaveJSProperty("naturalWidth", 60);
     }
