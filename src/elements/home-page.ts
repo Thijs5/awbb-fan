@@ -1,47 +1,60 @@
+import { appPath } from "../paths";
 import { html, nothing } from "lit";
+import { keyed } from "lit/directives/keyed.js";
 import type { Club } from "../../shared/types";
 import { Data, api } from "../data";
 import { getParam } from "../router";
-import { favourites, t } from "../store";
-import { logo } from "../templates";
+import { favouriteTeamKey, favouriteTeams, favourites, t, type FavouriteTeam } from "../store";
+import { icons, logo } from "../templates";
 import { AppElement } from "./base";
 
 /**
- * Home: the favourite clubs. With several favourites a switcher on top picks
- * which one is shown (?club=<id>, default the first one added).
+ * Home shows the selected saved club or team. Existing club selections keep
+ * their URL and clubs keep priority when no favourite is specified.
  */
 export class HomePage extends AppElement {
   private clubs = new Data<Club[]>(this);
 
   render() {
     const ids = favourites.get();
-    if (!ids.length) return html`<clubs-page intro></clubs-page>`;
+    const teams = favouriteTeams.get();
+    if (!ids.length && !teams.length) return html`<clubs-page intro></clubs-page>`;
     const wanted = Number(getParam("club"));
-    const active = ids.includes(wanted) ? wanted : ids[0];
+    const activeClub = ids.includes(wanted) ? wanted : ids[0];
+    const activeTeam = teams.find((team) => favouriteTeamKey(team) === getParam("favTeam")) ?? (activeClub ? undefined : teams[0]);
     return html`
-      ${ids.length > 1 ? this.switcher(ids, active) : nothing}
-      <club-page club-id=${active}></club-page>
+      ${teams.length || ids.length > 1 ? this.switcher(ids, teams, activeTeam ? undefined : activeClub, activeTeam) : nothing}
+      ${activeTeam
+        ? keyed(favouriteTeamKey(activeTeam), html`<team-page team-id=${activeTeam.teamId} .savedTeam=${activeTeam}></team-page>`)
+        : html`<club-page club-id=${activeClub}></club-page>`}
     `;
   }
 
-  private switcher(ids: number[], active: number) {
-    const list = this.clubs.use(api.clubs);
-    const byId = new Map(list.state === "ready" ? list.data.map((c) => [c.id, c]) : []);
-    return html`<nav class="fav-switch" aria-label=${t("myClub")} data-testid="fav-switch">
+  private switcher(ids: number[], teams: FavouriteTeam[], activeClub?: number, activeTeam?: FavouriteTeam) {
+    const list = ids.length ? this.clubs.use(api.clubs) : null;
+    const byId = new Map(list?.state === "ready" ? list.data.map((c) => [c.id, c]) : []);
+    const addLabel = t(teams.length ? "findClubsAndTeams" : "addClub");
+    return html`<nav class="fav-switch" aria-label=${t("favourites")} data-testid="fav-switch">
       <div class="fav-switch-inner">
         <div class="fav-switch-clubs">
           ${ids.map((id) => {
             const club = byId.get(id);
             const name = club?.name ?? "…";
             return html`<a
-              href="/?club=${id}"
-              class=${"fav-chip" + (id === active ? " is-active" : "")}
-              aria-current=${id === active ? "page" : "false"}
+              href=${appPath(`/?club=${id}`)}
+              class=${"fav-chip" + (id === activeClub ? " is-active" : "")}
+              aria-current=${id === activeClub ? "page" : "false"}
               >${logo(id, club?.logo ?? null, name, 22)}<span>${name}</span></a
             >`;
           })}
+          ${teams.map((team) => html`<a
+            href=${appPath(`/?favTeam=${favouriteTeamKey(team)}`)}
+            class=${"fav-chip" + (team === activeTeam ? " is-active" : "")}
+            aria-current=${team === activeTeam ? "page" : "false"}
+            >${icons.star()}<span>${team.label}</span></a
+          >`)}
         </div>
-        <a href="/clubs" class="fav-chip fav-chip-add" aria-label=${t("addClub")} title=${t("addClub")}>+</a>
+        <a href=${appPath("/clubs")} class="fav-chip fav-chip-add" aria-label=${addLabel} title=${addLabel}>+</a>
       </div>
     </nav>`;
   }

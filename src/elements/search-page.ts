@@ -1,3 +1,4 @@
+import { appPath } from "../paths";
 import { html, nothing } from "lit";
 import type { Club } from "../../shared/types";
 import { Data, api } from "../data";
@@ -46,7 +47,7 @@ export class SearchPage extends AppElement {
 function resultRow(club: Club) {
   return html`<li class="result-row">
     ${clubRowLink(club, "search-result", nothing)}
-    <a href="/club/${club.id}?view=teams" class="result-teams" data-testid="search-teams">${t("seeTeams")} ${icons.chevron()}</a>
+    <a href=${appPath(`/club/${club.id}?view=teams`)} class="result-teams" data-testid="search-teams">${t("seeTeams")} ${icons.chevron()}</a>
   </li>`;
 }
 

@@ -1,3 +1,4 @@
+import { appPath } from "../paths";
 import { html, nothing } from "lit";
 import type { ClubDetail } from "../../shared/types";
 import { Data, api } from "../data";
@@ -61,7 +62,7 @@ export class ClubPage extends AppElement {
     const more = () => (this.limit += PAGE);
 
     return html`
-      ${clubHeading(club, html`<h1>${club.name}</h1>`, html`<p class="muted">${club.city}${club.league ? html` · ${t("league")}: <a class="link-quiet" href="/clubs?league=${encodeURIComponent(club.league)}">${club.league}</a>` : nothing}</p>`)}
+      ${clubHeading(club, html`<h1>${club.name}</h1>`, html`<p class="muted">${club.city}${club.league ? html` · ${t("league")}: <a class="link-quiet" href=${appPath(`/clubs?league=${encodeURIComponent(club.league)}`)}>${club.league}</a>` : nothing}</p>`)}
 
       ${favouriteAction(isFav, () => toggleFavourite(club.id))}
 

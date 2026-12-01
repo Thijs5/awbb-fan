@@ -21,11 +21,19 @@ final class Request
     {
         $https = ($_SERVER['HTTPS'] ?? '') === 'on' || ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https';
         $host = $_SERVER['HTTP_X_FORWARDED_HOST'] ?? $_SERVER['HTTP_HOST'] ?? 'localhost';
+        $path = (string) parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH);
+        $script = $_SERVER['SCRIPT_NAME'] ?? '/app.php';
+        $mount = str_ends_with($script, '/app.php') ? substr($script, 0, -strlen('/app.php')) : '';
+        if ($mount !== '' && str_starts_with($path, $mount . '/')) {
+            $path = substr($path, strlen($mount));
+        } else {
+            $mount = '';
+        }
         return new self(
             $_SERVER['REQUEST_METHOD'] ?? 'GET',
-            (string) parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH),
+            $path,
             array_map('strval', array_filter($_GET, 'is_scalar')),
-            ($https ? 'https' : 'http') . '://' . preg_replace('/[^A-Za-z0-9.:-]/', '', $host),
+            ($https ? 'https' : 'http') . '://' . preg_replace('/[^A-Za-z0-9.:-]/', '', $host) . $mount,
         );
     }
 

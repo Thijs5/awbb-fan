@@ -10,7 +10,7 @@
       const root = document.documentElement;
       let savedTheme;
       try {
-        savedTheme = localStorage.getItem("theme");
+        savedTheme = localStorage.getItem("%BASE_URL%" === "/" ? "theme" : "awbb-fan:theme");
       } catch {}
       if (savedTheme === "light" || savedTheme === "dark") {
         root.dataset.theme = savedTheme;
@@ -22,9 +22,15 @@
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
-    <title>awbb-fan</title>
+    <title>AWBB</title>
   </head>
   <body>
+    <svg aria-hidden="true" width="0" height="0" style="position:absolute">
+      <filter id="brand-white-key" color-interpolation-filters="sRGB">
+        <feColorMatrix type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  -4 -4 -4 0 11.75" />
+        <feComposite in2="SourceAlpha" operator="in" />
+      </filter>
+    </svg>
     <awbb-app></awbb-app>
     <script type="module" src="/src/main.ts"></script>
   </body>

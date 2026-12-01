@@ -40,7 +40,7 @@ test.describe("club page", () => {
     await page.goto(`/club/${CLUB}`);
     await page.getByTestId("set-favourite").click();
     await expect(page.getByTestId("fav-badge")).toBeVisible();
-    await page.getByRole("link", { name: /Mes clubs/ }).first().click();
+    await page.getByRole("link", { name: "Favoris", exact: true }).filter({ visible: true }).first().click();
     await expect(page).toHaveURL(/\/$/);
     await expect(page.getByRole("heading", { name: "CRBB The Runners" })).toBeVisible();
     await shot(page, info, "10-home-favourite", { fullPage: false });

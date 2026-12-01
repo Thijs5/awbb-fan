@@ -1,3 +1,4 @@
+import { appPath } from "../paths";
 import { html } from "lit";
 import type { SeriesDetail } from "../../shared/types";
 import { Data, api } from "../data";
@@ -41,7 +42,7 @@ export class SeriesPage extends AppElement {
     return html`
       <header class="series-head">
         <p class="eyebrow">
-          <a href="/competitions?org=${encodeURIComponent(series.organization)}">${series.organization}</a><span aria-hidden="true"> · </span>${series.competition}
+          <a href=${appPath(`/competitions?org=${encodeURIComponent(series.organization)}`)}>${series.organization}</a><span aria-hidden="true"> · </span>${series.competition}
         </p>
         <h1>${series.name}</h1>
       </header>

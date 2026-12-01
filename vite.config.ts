@@ -4,6 +4,7 @@ import { defineConfig } from "vite";
 const api = process.env.API_TARGET ?? "http://localhost:8080";
 
 export default defineConfig({
+  base: process.env.AWBB_BASE ?? "/",
   server: {
     proxy: {
       "/api": api,

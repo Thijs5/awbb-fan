@@ -1,3 +1,4 @@
+import { appPath } from "./paths";
 import { html, nothing } from "lit";
 import { hasScore, isFlagged } from "../shared/games";
 import type { Game } from "../shared/types";
@@ -23,9 +24,9 @@ export function teamResultList(games: Game[], teamId: number, today: string, lim
           <div class="team-result-opponent">
             ${logo(opponent.clubId, opponent.logo, opponent.club || opponent.team, 22)}
             <div class="team-result-details">
-              <a class="team-result-name" href="/team/${opponent.teamId}">${opponent.team}</a>
+              <a class="team-result-name" href=${appPath(`/team/${opponent.teamId}`)}>${opponent.team}</a>
               <div class="team-result-meta">
-                ${t(home ? "home" : "awayGame")} · <a class="game-series" href="/series/${game.seriesId}">${game.seriesShort || game.series}</a>
+                ${t(home ? "home" : "awayGame")} · <a class="game-series" href=${appPath(`/series/${game.seriesId}`)}>${game.seriesShort || game.series}</a>
               </div>
               ${team.forfeit || opponent.forfeit
                 ? html`<div class="team-result-meta">${t("forfeit")}: ${[team, opponent].filter((side) => side.forfeit).map((side) => side.team).join(" · ")}</div>`

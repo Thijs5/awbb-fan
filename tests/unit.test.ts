@@ -4,6 +4,8 @@ import { parseColours } from "../shared/colors";
 import { meetings, previousMeeting } from "../shared/games";
 import type { Game } from "../shared/types";
 import { initials, teamLabel } from "../src/format";
+import { kitColourLabel } from "../src/kit-colours";
+import { commonOpponents } from "../src/match-opponents";
 
 const side = (teamId: number, score: number | null) => ({
   teamId, team: `T${teamId}`, teamFull: `P3D T${teamId}`, clubId: teamId, club: `C${teamId}`, logo: null,
@@ -30,6 +32,15 @@ describe("kit colours", () => {
     expect(parseColours("Bordeuax et bleu")).toEqual(["red", "blue"]);
     expect(parseColours("NOIR")).toEqual(["black"]);
   });
+
+  it("localises common shades and descriptions while preserving French and unrecognised text", () => {
+    expect(kitColourLabel("Bleu foncé et blanc", "en")).toBe("Dark blue and white");
+    expect(kitColourLabel("Noir liseré magenta", "en")).toBe("Black with trim in magenta");
+    expect(kitColourLabel("Bordeaux ou blanc", "nl")).toBe("Bordeauxrood of wit");
+    expect(kitColourLabel("Noir/Rose", "en")).toBe("Black/pink");
+    expect(kitColourLabel("Bleu Royal", "fr")).toBe("Bleu Royal");
+    expect(kitColourLabel("Motif géométrique", "en")).toBe("Motif géométrique");
+  });
 });
 
 describe("meetings", () => {
@@ -46,5 +57,45 @@ describe("meetings", () => {
   });
   it("lists all meetings oldest first", () => {
     expect(meetings(next, pool).map((g) => g.id)).toEqual([1, 3, 4]);
+  });
+});
+
+describe("common opponents", () => {
+  const matchup = game(10, "2026-11-01", 1, 2, null);
+  const first = game(1, "2026-10-01", 3, 1, [40, 50]);
+  const other = game(2, "2026-10-02", 2, 3, [0, 0]);
+
+  it("uses only earlier scored games in the series and reads scores from each team's perspective", () => {
+    const forfeit = game(3, "2026-10-03", 2, 3, [72, 31]);
+    forfeit.home.forfeit = true;
+    const sameDayEarlier = { ...game(4, matchup.date, 1, 3, [21, 20]), time: "15:00" };
+    const result = commonOpponents(matchup, [
+      first, first, other, forfeit, sameDayEarlier,
+      game(5, matchup.date, 1, 3, [65, 50]),
+      { ...game(6, matchup.date, 1, 3, [65, 50]), time: null },
+      game(7, "2026-11-02", 1, 3, [65, 50]),
+      { ...game(8, "2026-10-04", 1, 3, [65, 50]), seriesId: 2 },
+      { ...game(9, "2026-10-04", 1, 3, null), status: "played" },
+      game(11, "2026-10-05", 1, 2, [65, 50]),
+      game(12, "2026-10-05", 1, 4, [65, 50]),
+    ]);
+
+    expect(result.rows.map((row) => row.opponent.teamId)).toEqual([3]);
+    expect(result.rows[0].home).toMatchObject([
+      { id: 1, scored: 50, conceded: 40, atHome: false },
+      { id: 4, scored: 21, conceded: 20, atHome: true },
+    ]);
+    expect(result.rows[0].away).toMatchObject([{ id: 2, scored: 0, conceded: 0, atHome: true }]);
+    expect(result.summary).toBeNull();
+  });
+
+  it("weights each shared opponent equally once there are three", () => {
+    const games = [
+      first, other, game(3, "2026-10-03", 1, 3, [50, 30]),
+      game(4, "2026-10-04", 1, 4, [55, 55]), game(5, "2026-10-04", 2, 4, [61, 58]),
+      game(6, "2026-10-05", 1, 5, [20, 50]), game(7, "2026-10-05", 2, 5, [60, 54]),
+    ];
+    expect(commonOpponents(matchup, games.slice(0, 5)).summary).toBeNull();
+    expect(commonOpponents(matchup, games).summary).toEqual({ home: -5, away: 3 });
   });
 });

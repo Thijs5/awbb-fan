@@ -1,0 +1,110 @@
+name: Deploy over FTPS
+run-name: Deploy ${{ inputs.tag || github.ref_name }} over FTPS
+
+on:
+  push:
+    tags: ['**']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag to deploy
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    if: github.event_name == 'push' && github.event.created && !github.event.deleted
+    uses: ./.github/workflows/ci.yml
+
+  deploy:
+    needs: tests
+    if: ${{ !cancelled() && (github.event_name == 'workflow_dispatch' || needs.tests.result == 'success') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: production
+    concurrency:
+      group: production-ftps
+      cancel-in-progress: false
+    steps:
+      - name: Check out the release
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && format('refs/tags/{0}', inputs.tag) || github.ref }}
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Build the release for /awbb
+        env:
+          AWBB_BASE: /awbb/
+        run: |
+          npm ci
+          npm run build
+          grep -Fq 'src="/awbb/assets/' dist/index.html
+          test -f dist/.htaccess
+          mkdir -p dist/server
+          cp -a server/.htaccess server/app.php server/autoload.php server/src dist/server/
+
+      - name: Install FTPS tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends lftp
+
+      - name: Complete the Vimexx TLS certificate chain
+        run: |
+          curl --fail --silent --show-error --retry 3 --max-time 30 \
+            http://crt.sectigo.com/SectigoPublicServerAuthenticationCADVR36.crt \
+            --output "$RUNNER_TEMP/sectigo-r36.crt"
+          openssl x509 -inform DER -in "$RUNNER_TEMP/sectigo-r36.crt" -out "$RUNNER_TEMP/sectigo-r36.pem"
+          openssl verify -CAfile /etc/ssl/certs/ca-certificates.crt "$RUNNER_TEMP/sectigo-r36.pem"
+          cat /etc/ssl/certs/ca-certificates.crt "$RUNNER_TEMP/sectigo-r36.pem" > "$RUNNER_TEMP/ftps-ca-bundle.pem"
+
+      - name: Upload the release
+        working-directory: dist
+        env:
+          FTP_HOST: ${{ vars.FTP_HOST }}
+          FTP_PORT: ${{ vars.FTP_PORT || '21' }}
+          FTP_USERNAME: ${{ vars.FTP_USERNAME }}
+          FTP_PATH: ${{ vars.FTP_PATH }}
+          LFTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+        run: |
+          if [[ ! "$FTP_HOST" =~ ^[a-zA-Z0-9.-]+$ || ! "$FTP_PORT" =~ ^[0-9]{1,5}$ ||
+              ! "$FTP_PATH" =~ ^(/[a-zA-Z0-9_-]+)*/*$ || "$FTP_PATH" != /* ||
+              -z "$FTP_USERNAME" || -z "$LFTP_PASSWORD" ]]; then
+            echo "::error::Check the production FTPS variables and password."
+            exit 1
+          fi
+          destination="${FTP_PATH%/}"
+          mv index.html "$RUNNER_TEMP/awbb-index.html"
+          lftp --env-password -u "$FTP_USERNAME" "ftp://$FTP_HOST:$FTP_PORT" <<LFTP
+          set cmd:fail-exit yes
+          set ftp:ssl-force yes
+          set ftp:ssl-protect-data yes
+          set ssl:verify-certificate yes
+          set ssl:ca-file "$RUNNER_TEMP/ftps-ca-bundle.pem"
+          set net:timeout 25
+          set net:max-retries 2
+          mkdir -p "${destination:-/}"
+          mirror --reverse --parallel=4 . "${destination:-/}"
+          put "$RUNNER_TEMP/awbb-index.html" -o "$destination/index.html"
+          bye
+          LFTP
+
+      - name: Verify the deployed site
+        env:
+          APP_URL: ${{ vars.APP_URL || 'https://www.dickmans.be/awbb' }}
+        run: |
+          app="${APP_URL%/}"
+          asset=$(grep -oE '/awbb/assets/index-[A-Za-z0-9_-]+\.js' "$RUNNER_TEMP/awbb-index.html")
+          curl --fail --silent --show-error --retry 3 --max-time 30 "$app/" > "$RUNNER_TEMP/awbb-http.html"
+          grep -Fq "$asset" "$RUNNER_TEMP/awbb-http.html"
+          curl --fail --silent --show-error --max-time 30 "${app%/awbb}$asset" >/dev/null
+          curl --fail --silent --show-error --max-time 30 "$app/api/meta" | jq -e '.seasons | length > 0' >/dev/null
+          status=$(curl --silent --show-error --max-time 15 --output /dev/null --write-out '%{http_code}' "$app/server/app.php")
+          [[ "$status" == 403 || "$status" == 404 ]]

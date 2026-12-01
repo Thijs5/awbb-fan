@@ -8,7 +8,7 @@ test("theme follows the device until the user picks light or dark", async ({ pag
 
   const toggle = page.getByRole("button", { name: "Mode sombre", exact: true });
   const body = page.locator("body");
-  const logo = page.getByRole("link", { name: "awbb-fan" }).locator("img");
+  const logo = page.getByRole("link", { name: "AWBB", exact: true }).locator("img");
   await expect(page.getByRole("heading", { name: "CRBB The Runners" })).toBeVisible();
   await expect(toggle).toHaveAttribute("aria-pressed", "true");
   await expect(body).toHaveCSS("background-color", "rgb(19, 20, 22)");

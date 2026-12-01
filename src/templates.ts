@@ -1,3 +1,4 @@
+import { appPath } from "./paths";
 // Stateless UI pieces as lit-html template functions.
 
 import { html, nothing, svg, type TemplateResult } from "lit";
@@ -7,6 +8,7 @@ import type { Loadable } from "./data";
 import { parseColours } from "../shared/colors";
 import { isFlagged, mapsUrl, previousMeeting } from "../shared/games";
 import { belgianToday, dayHeading, shortDate } from "./format";
+import { kitColourLabel } from "./kit-colours";
 import { lang, t } from "./store";
 
 // ---------- logo ----------
@@ -66,7 +68,7 @@ export function linkedRow({
   compact?: boolean;
   testId?: string;
 }) {
-  return html`<a href=${href} class=${compact ? "row row-compact" : "row"} data-testid=${ifDefined(testId)}>
+  return html`<a href=${appPath(href)} class=${compact ? "row row-compact" : "row"} data-testid=${ifDefined(testId)}>
     ${leading ?? nothing}
     <span class="row-text">
       <span class="row-title">${title}</span>
@@ -87,12 +89,12 @@ export function clubRowLink(club: Club, testId: string, trailing?: TemplateResul
   });
 }
 
-export function favouriteAction(active: boolean, toggle: () => void) {
+export function favouriteAction(active: boolean, toggle: () => void, kind: "club" | "team" = "club") {
   return html`<div class="club-actions">
     ${active
-      ? html`<span class="fav-badge" data-testid="fav-badge">${icons.star(true)} ${t("isFavourite")}</span>
-          <button class="link-button" @click=${toggle} data-testid="remove-favourite">${t("removeFavourite")}</button>`
-      : html`<button class="button" @click=${toggle} data-testid="set-favourite">${icons.star()} ${t("setFavourite")}</button>`}
+      ? html`<span class="fav-badge" data-testid="fav-badge">${icons.star(true)} ${t(kind === "team" ? "teamSaved" : "isFavourite")}</span>
+          <button type="button" class="link-button" @click=${toggle} data-testid="remove-favourite">${t("removeFavourite")}</button>`
+      : html`<button type="button" class="button" @click=${toggle} data-testid="set-favourite">${icons.star()} ${t(kind === "team" ? "saveTeam" : "setFavourite")}</button>`}
   </div>`;
 }
 
@@ -106,7 +108,7 @@ export function awaitData<T>(data: Loadable<T>, ready: (d: T) => unknown) {
     return html`<div class="state state-error" role="alert">
       <p>${data.notFound ? t("notFound") : t("loadError")}</p>
       ${data.notFound
-        ? html`<a class="button" href="/">${t("backHome")}</a>`
+        ? html`<a class="button" href=${appPath("/")}>${t("backHome")}</a>`
         : html`<button class="button" @click=${data.retry}>${t("retry")}</button>`}
     </div>`;
   }
@@ -188,7 +190,7 @@ const isFocus = (side: Side, f: Focus) =>
   f.teamId ? side.teamId === f.teamId : side.clubId !== null && !!f.clubIds?.includes(side.clubId);
 
 export function matchLink(game: Game, label = `${game.home.team} – ${game.away.team}`) {
-  return html`<a class="game-link" href="/match/${game.seriesId}/${game.id}" aria-label=${label}></a>`;
+  return html`<a class="game-link" href=${appPath(`/match/${game.seriesId}/${game.id}`)} aria-label=${label}></a>`;
 }
 
 export function gameStatusTag(game: Game) {
@@ -197,15 +199,22 @@ export function gameStatusTag(game: Game) {
     : nothing;
 }
 
-function teamLine(side: Side, other: Side, played: boolean, ours: boolean) {
+export function scoreOutcome(score: number | null, opposingScore: number | null) {
+  if (score === null || opposingScore === null) return nothing;
+  const outcome = score === opposingScore ? "draw" : score > opposingScore ? "won" : "lost";
+  return html`<span class="score-outcome outcome-${outcome}">${t(outcome)}</span>`;
+}
+
+function teamLine(side: Side, other: Side, played: boolean, ours: boolean, showOutcomes: boolean) {
   const won = played && side.score !== null && other.score !== null && side.score > other.score;
   return html`<div class=${"team-line" + (won ? " is-winner" : "") + (ours ? " is-ours" : "")}>
     ${logo(side.clubId, side.logo, side.club || side.team, 22)}
     <span class="team-name"
-      ><a href="/team/${side.teamId}" class="team-link">${side.team}</a>${side.forfeit
+      ><a href=${appPath(`/team/${side.teamId}`)} class="team-link">${side.team}</a>${side.forfeit
         ? html`<span class="tag tag-quiet">${t("forfeit")}</span>`
         : nothing}</span
     >
+    ${showOutcomes && played && !side.forfeit && !other.forfeit ? scoreOutcome(side.score, other.score) : nothing}
     ${played ? html`<span class="score">${side.score ?? "–"}</span>` : nothing}
   </div>`;
 }
@@ -232,11 +241,12 @@ function previousLine(game: Game, prev: Game | null) {
 
 export function gameCard(
   game: Game,
-  opts: { focus?: Focus; showSeries?: boolean; timeColumn?: boolean; prev?: Game | null } = {},
+  opts: { focus?: Focus; showSeries?: boolean; timeColumn?: boolean; showOutcomes?: boolean; prev?: Game | null } = {},
 ) {
-  const { focus = {}, showSeries = true, timeColumn = true, prev = null } = opts;
+  const { focus = {}, showSeries = true, timeColumn = true, showOutcomes = false, prev = null } = opts;
   const played = game.status === "played";
   const flagged = isFlagged(game);
+  const showLead = timeColumn && !(played && showOutcomes);
   const venue = [game.venue.name, game.venue.city].filter(Boolean).join(", ");
   const maps = mapsUrl(game);
   const lead = flagged
@@ -244,14 +254,14 @@ export function gameCard(
     : played
       ? resultBadge(game, focus)
       : (game.time ?? "–");
-  return html`<article class=${"game" + (flagged ? " is-flagged" : "") + (timeColumn ? "" : " no-lead")} data-testid="game">
+  return html`<article class=${"game" + (flagged ? " is-flagged" : "") + (showLead ? "" : " no-lead") + (showOutcomes ? " game-outcomes" : "")} data-testid="game">
     ${matchLink(game)}
-    ${timeColumn ? html`<div class="game-time">${lead}</div>` : nothing}
+    ${showLead ? html`<div class="game-time">${lead}</div>` : nothing}
     <div class="game-teams">
-      ${teamLine(game.home, game.away, played, isFocus(game.home, focus))}
-      ${teamLine(game.away, game.home, played, isFocus(game.away, focus))}
+      ${teamLine(game.home, game.away, played, isFocus(game.home, focus), showOutcomes)}
+      ${teamLine(game.away, game.home, played, isFocus(game.away, focus), showOutcomes)}
       <div class="game-meta">
-        ${showSeries ? html`<a class="game-series" href="/series/${game.seriesId}">${game.seriesShort}</a>` : nothing}
+        ${showSeries ? html`<a class="game-series" href=${appPath(`/series/${game.seriesId}`)}>${game.seriesShort}</a>` : nothing}
         ${venue
           ? maps
             ? html`<a class="game-venue" href=${maps} target="_blank" rel="noopener">${venue}</a>`
@@ -272,12 +282,13 @@ export function gameList(opts: {
   showSeries?: boolean;
   /** Results lists without a club context have nothing to show in the left column. */
   timeColumn?: boolean;
+  showOutcomes?: boolean;
   /** Games to look for previous meetings in (defaults to `games`). */
   pool?: Game[];
   limit: number;
   onMore: () => void;
 }) {
-  const { games, focus, order, empty, showSeries = true, timeColumn = true, pool = games, limit, onMore } = opts;
+  const { games, focus, order, empty, showSeries = true, timeColumn = true, showOutcomes = false, pool = games, limit, onMore } = opts;
   if (!games.length) return emptyState(empty);
   const today = belgianToday();
   const sorted = order === "asc" ? games : [...games].reverse();
@@ -292,7 +303,7 @@ export function gameList(opts: {
       ([date, list]) => html`<section class="day">
         <h3 class="day-heading">${dayHeading(date, lang.get(), { today: t("today"), tomorrow: t("tomorrow") }, today)}</h3>
         <div class="day-games">
-          ${list.map((g) => gameCard(g, { focus, showSeries, timeColumn, prev: previousMeeting(g, pool) }))}
+          ${list.map((g) => gameCard(g, { focus, showSeries, timeColumn, showOutcomes, prev: previousMeeting(g, pool) }))}
         </div>
       </section>`,
     )}
@@ -305,8 +316,9 @@ export function gameList(opts: {
 /** "● Bleu" with drawn colour dots (no emoji in the UI). */
 export function kit(text: string | null) {
   if (!text) return nothing;
+  const colours = parseColours(text);
   return html`<span class="kit"
-    >${parseColours(text).map((c) => html`<span class="swatch swatch-${c}" aria-hidden="true"></span>`)}<span>${text}</span></span
+    >${colours.map((c) => html`<span class="swatch swatch-${c}" aria-hidden="true"></span>`)}<span>${kitColourLabel(text, lang.get(), colours)}</span></span
   >`;
 }
 
@@ -337,7 +349,7 @@ export function standingsTable(rows: Standing[], focus: Focus = {}) {
             <td class="c-team">
               <span class="team-cell">
                 ${logo(r.clubId, r.logo, r.team, 22)}
-                <a href="/team/${r.teamId}" class="team-link">${r.team}</a>
+                <a href=${appPath(`/team/${r.teamId}`)} class="team-link">${r.team}</a>
               </span>
             </td>
             <td class="c-num">${r.played}</td>

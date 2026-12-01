@@ -18,7 +18,8 @@ final class ShowTeam
     public function __invoke(Request $request): Response
     {
         $id = $request->int('id');
-        $games = $this->awbb->teamGames($id, $this->awbb->seasonFrom($request));
+        $seasonId = $this->awbb->seasonFrom($request);
+        $games = $this->awbb->teamGames($id, $seasonId);
         if (!$games) {
             return Response::notFound();
         }
@@ -33,6 +34,7 @@ final class ShowTeam
         usort($series, fn ($a, $b) => $b['games'] <=> $a['games']); // league (most games) first
 
         return Response::json([
+            'seasonId' => $seasonId,
             'team' => [
                 'id' => $id,
                 'name' => $side['team'],

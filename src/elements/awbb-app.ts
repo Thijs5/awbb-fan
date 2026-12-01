@@ -1,3 +1,4 @@
+import { appPath, appRelativePath } from "../paths";
 import { html, type TemplateResult } from "lit";
 import { until } from "lit/directives/until.js";
 import { LANGS } from "../i18n";
@@ -30,7 +31,7 @@ export class AwbbApp extends AppElement {
   }
 
   private page() {
-    const path = location.pathname;
+    const path = appRelativePath(location.pathname) ?? "";
     const favs = favourites.get();
     let m: RegExpMatchArray | null;
     if (path === "/components") {
@@ -55,32 +56,32 @@ export class AwbbApp extends AppElement {
     setTitle(null);
     return {
       section: "",
-      el: html`<div class="page state"><p>${t("notFound")}</p><a class="button" href="/">${t("backHome")}</a></div>`,
+      el: html`<div class="page state"><p>${t("notFound")}</p><a class="button" href=${appPath("/")}>${t("backHome")}</a></div>`,
     };
   }
 
   render() {
     const { section, el } = this.page();
     const nav = [
-      { key: "home", href: "/", label: t("myClub"), icon: icons.home() },
+      { key: "home", href: "/", label: t("favourites"), icon: icons.home() },
       { key: "clubs", href: "/clubs", label: t("clubs"), icon: icons.clubs() },
       { key: "competitions", href: "/competitions", label: t("competitions"), icon: icons.trophy() },
     ];
     const current = lang.get();
     const dark = theme.get() === "dark";
     const navLink = (n: (typeof nav)[number], withIcon: boolean) =>
-      html`<a href=${n.href} class=${section === n.key ? "is-active" : ""} aria-current=${section === n.key ? "page" : "false"}
+      html`<a href=${appPath(n.href)} class=${section === n.key ? "is-active" : ""} aria-current=${section === n.key ? "page" : "false"}
         >${withIcon ? n.icon : ""}${withIcon ? html`<span>${n.label}</span>` : n.label}</a
       >`;
 
     return html`
       <header class="topbar">
         <div class="topbar-inner">
-          <a href="/" class="brand" aria-label="awbb-fan"
-            ><img class="brand-logo" src="/brand/awbb-standard.webp" alt="" width="63" height="34" /><span class="brand-fan">fan</span></a
+          <a href=${appPath("/")} class="brand" aria-label="AWBB"
+            ><img class="brand-logo" src=${appPath("/brand/awbb-standard.webp")} alt="" width="63" height="34" /></a
           >
           <nav class="topnav" aria-label="Navigation">${nav.map((n) => navLink(n, false))}</nav>
-          <a href="/search" class=${"search-button" + (section === "search" ? " is-active" : "")} aria-current=${section === "search" ? "page" : "false"} aria-label=${t("search")} title=${t("search")} data-testid="search-button"
+          <a href=${appPath("/search")} class=${"search-button" + (section === "search" ? " is-active" : "")} aria-current=${section === "search" ? "page" : "false"} aria-label=${t("search")} title=${t("search")} data-testid="search-button"
             >${icons.search()}</a
           >
           <button type="button" class="theme-button" aria-label=${t("darkMode")} aria-pressed=${dark}

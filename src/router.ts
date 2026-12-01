@@ -2,6 +2,7 @@
 // interception, and query-parameter helpers.
 
 import { Store } from "./store";
+import { appRelativePath } from "./paths";
 
 const current = () => location.pathname + location.search;
 
@@ -36,12 +37,13 @@ export function interceptLinks(root: HTMLElement) {
     const a = (e.target as Element).closest?.("a");
     if (!a || a.target || a.hasAttribute("download")) return;
     const url = new URL(a.href, location.href);
-    if (url.origin !== location.origin || /^\/(ics|api|img|logos)\//.test(url.pathname)) return;
+    const path = appRelativePath(url.pathname);
+    if (url.origin !== location.origin || path === null || /^\/(ics|api|img|logos)\//.test(path)) return;
     e.preventDefault();
     navigate(url.pathname + url.search);
   });
 }
 
 export function setTitle(title: string | null) {
-  document.title = title ? `${title} · awbb-fan` : "awbb-fan";
+  document.title = title ? `${title} · AWBB` : "AWBB";
 }

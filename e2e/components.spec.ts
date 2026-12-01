@@ -24,8 +24,11 @@ test("the component gallery uses interactive examples and the app theme", async 
   await expect(multiFilter.getByRole("button", { name: "Liège" })).toHaveAttribute("aria-pressed", "true");
   await gallery.getByRole("tab", { name: /À venir/ }).click();
   await expect(gallery.getByRole("tab", { name: /À venir/ })).toHaveAttribute("aria-selected", "true");
-  await gallery.getByTestId("set-favourite").click();
-  await expect(gallery.getByTestId("fav-badge")).toBeVisible();
+  await controls.getByTestId("set-favourite").click();
+  await expect(controls.getByTestId("fav-badge")).toBeVisible();
+  const teamFavourite = gallery.getByRole("region", { name: "Équipe", exact: true });
+  await teamFavourite.getByTestId("set-favourite").click();
+  await expect(teamFavourite.getByTestId("fav-badge")).toHaveText("Équipe suivie");
 
   const shots = `e2e/screenshots/${info.project.name}`;
   const sectionShot = { animations: "disabled", style: ".topbar,.tabbar{visibility:hidden!important}" } as const;

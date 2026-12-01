@@ -67,6 +67,21 @@ Without Docker: any host with PHP ≥ 8.2 and the `pdo_sqlite`, `curl` and
 `mod_rewrite` uses the included `.htaccess`. Settings can go in
 `server/config.php` (see `server/src/Infrastructure/Config.php`).
 
+### Release deployment at /awbb
+
+The [FTPS workflow](.github/workflows/deploy.yml) tests pushed release tags and
+deploys them to `https://www.dickmans.be/awbb/`. To redeploy a tag, run **Deploy
+over FTPS** from Actions and enter the release tag. The workflow uploads the
+built frontend and the production PHP files. The server keeps its SQLite cache
+and any local configuration.
+
+Configure `FTP_HOST`, `FTP_USERNAME`, and `FTP_PATH` in the GitHub
+`production` environment, with `FTP_PASSWORD` as a secret. The path is relative
+to the FTPS account's filesystem root. Use `/` only for an account whose root
+is the AWBB web directory. `FTP_PORT` defaults to 21.
+
+For a local build at that mount, run `AWBB_BASE=/awbb/ npm run build`.
+
 ### Calls to awbb.be
 
 Data is cached in SQLite and refreshed in the background: game lists every 5

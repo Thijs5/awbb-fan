@@ -3,6 +3,7 @@
 
 import type { ReactiveController, ReactiveControllerHost } from "lit";
 import { type Key, type Lang, detectLang, translate } from "./i18n";
+import { storageKey } from "./paths";
 
 export class Store<T> {
   private listeners = new Set<() => void>();
@@ -51,7 +52,7 @@ export function setLang(l: Lang) {
   lang.set(l);
   document.documentElement.lang = l;
   try {
-    localStorage.setItem("lang", l);
+    localStorage.setItem(storageKey("lang"), l);
   } catch {}
 }
 
@@ -59,8 +60,8 @@ export const t = (key: Key, vars?: Record<string, string>) => translate(lang.get
 
 // ---------- favourite clubs ----------
 
-const FAV_KEY = "favouriteClubs";
-const OLD_FAV_KEY = "favouriteClub"; // single favourite, before multiple were possible
+const FAV_KEY = storageKey("favouriteClubs");
+const OLD_FAV_KEY = storageKey("favouriteClub"); // single favourite, before multiple were possible
 
 function readFavourites(): number[] {
   try {
@@ -89,5 +90,50 @@ export function toggleFavourite(id: number) {
   favourites.set(next);
   try {
     localStorage.setItem(FAV_KEY, JSON.stringify(next));
+  } catch {}
+}
+
+// ---------- favourite teams ----------
+
+const TEAM_FAV_KEY = storageKey("favouriteTeams");
+
+export interface FavouriteTeam {
+  seasonId: number;
+  teamId: number;
+  clubId: number | null;
+  label: string;
+}
+
+export const favouriteTeamKey = (team: FavouriteTeam) => `${team.seasonId}-${team.teamId}`;
+
+function isFavouriteTeamEntry(value: unknown): value is FavouriteTeam {
+  if (typeof value !== "object" || value === null) return false;
+  const { seasonId, teamId, clubId, label } = value as Partial<FavouriteTeam>;
+  const isId = (id: unknown) => typeof id === "number" && Number.isSafeInteger(id) && id > 0;
+  return isId(seasonId) && isId(teamId) && (clubId === null || isId(clubId)) && typeof label === "string" && label.trim() !== "";
+}
+
+function readFavouriteTeams(): FavouriteTeam[] {
+  try {
+    const stored: unknown = JSON.parse(localStorage.getItem(TEAM_FAV_KEY) ?? "[]");
+    if (Array.isArray(stored)) {
+      return [...new Map(stored.filter(isFavouriteTeamEntry).map((team) => [favouriteTeamKey(team), team])).values()];
+    }
+  } catch {}
+  return [];
+}
+
+export const favouriteTeams = new Store<FavouriteTeam[]>(readFavouriteTeams());
+
+export const isTeamFavourite = (team: FavouriteTeam) =>
+  favouriteTeams.get().some((saved) => favouriteTeamKey(saved) === favouriteTeamKey(team));
+
+export function toggleTeamFavourite(team: FavouriteTeam) {
+  const next = isTeamFavourite(team)
+    ? favouriteTeams.get().filter((saved) => favouriteTeamKey(saved) !== favouriteTeamKey(team))
+    : [...favouriteTeams.get(), team];
+  favouriteTeams.set(next);
+  try {
+    localStorage.setItem(TEAM_FAV_KEY, JSON.stringify(next));
   } catch {}
 }

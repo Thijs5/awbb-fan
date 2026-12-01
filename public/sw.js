@@ -1,13 +1,15 @@
 // awbb-fan service worker: cache-first for club logos, background precache.
-const CACHE = "logos";
-const META = "logos-meta";
+const BASE = new URL(self.registration.scope).pathname;
+const LOGOS = BASE + "logos/";
+const CACHE = BASE === "/" ? "logos" : `awbb-fan:${BASE}logos`;
+const META = `${CACHE}-meta`;
 
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));
 
 self.addEventListener("fetch", (event) => {
   const url = new URL(event.request.url);
-  if (url.origin !== location.origin || !/^\/logos\/\d+\.webp$/.test(url.pathname)) return;
+  if (url.origin !== location.origin || !url.pathname.startsWith(LOGOS) || !/^\d+\.webp$/.test(url.pathname.slice(LOGOS.length))) return;
   event.respondWith(
     caches.open(CACHE).then(async (cache) => {
       const hit = await cache.match(url.pathname);
@@ -29,7 +31,7 @@ async function precache(priority) {
   if (running) return;
   running = true;
   try {
-    const manifest = await (await fetch("/logos/manifest.json", { cache: "no-cache" })).json();
+    const manifest = await (await fetch(LOGOS + "manifest.json", { cache: "no-cache" })).json();
     const meta = await caches.open(META);
     const known = await meta.match("version");
     if (!known || (await known.text()) !== manifest.version) {
@@ -41,7 +43,7 @@ async function precache(priority) {
     const available = new Set(manifest.ids);
     const ordered = [...new Set([...priority.filter((id) => available.has(id)), ...manifest.ids])];
     const cachedKeys = new Set((await cache.keys()).map((r) => new URL(r.url).pathname));
-    const todo = ordered.map((id) => `/logos/${id}.webp`).filter((p) => !cachedKeys.has(p));
+    const todo = ordered.map((id) => `${LOGOS}${id}.webp`).filter((p) => !cachedKeys.has(p));
 
     for (let i = 0; i < todo.length; i += 6) {
       await Promise.all(

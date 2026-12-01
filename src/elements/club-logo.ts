@@ -1,5 +1,6 @@
 import { LitElement, html } from "lit";
 import { initials } from "../format";
+import { appPath } from "../paths";
 
 export class ClubLogo extends LitElement {
   static properties = {
@@ -27,7 +28,7 @@ export class ClubLogo extends LitElement {
 
   private sources(): string[] {
     if (!this.src) return [];
-    return [this.clubId ? `/logos/${this.clubId}.webp` : null, this.src].filter((s): s is string => !!s);
+    return [this.clubId ? appPath(`/logos/${this.clubId}.webp`) : null, appPath(this.src)].filter((s): s is string => !!s);
   }
 
   render() {

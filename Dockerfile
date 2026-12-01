@@ -9,7 +9,8 @@ COPY index.html vite.config.ts tsconfig.json ./
 COPY src ./src
 COPY shared ./shared
 COPY public ./public
-RUN npx vite build
+ARG AWBB_BASE=/
+RUN AWBB_BASE="$AWBB_BASE" npx vite build
 
 # ---- runtime: Apache + PHP, SQLite cache in a volume ----
 FROM php:8.4-apache AS runtime

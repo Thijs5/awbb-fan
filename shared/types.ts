@@ -123,6 +123,7 @@ export interface Team {
 }
 
 export interface TeamDetail {
+  seasonId: number;
   team: Team;
   /** Series this team plays in this season (league first, then cups). */
   series: { id: number; name: string; shortName: string; games: number }[];

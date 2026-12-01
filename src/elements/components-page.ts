@@ -4,7 +4,7 @@ import { setTitle } from "../router";
 import { t } from "../store";
 import { teamResultList } from "../team-results";
 import {
-  awaitData, chips, clubHeading, clubRowLink, emptyState, favouriteAction, gameList, icons, kit,
+  awaitData, chips, clubHeading, clubRowLink, emptyState, favouriteAction, gameCard, gameList, icons, kit,
   linkedRow, logo, multiChips, searchField, segmented, standingsTable,
 } from "../templates";
 import { AppElement } from "./base";
@@ -29,6 +29,7 @@ export class ComponentsPage extends AppElement {
     selected: { state: true },
     view: { state: true },
     favourite: { state: true },
+    savedTeam: { state: true },
     limit: { state: true },
     retrySucceeded: { state: true },
   };
@@ -38,6 +39,7 @@ export class ComponentsPage extends AppElement {
   private selected: string[] = ["Bxl-BW"];
   private view: "results" | "upcoming" = "results";
   private favourite = false;
+  private savedTeam = false;
   private limit = 2;
   private retrySucceeded = false;
 
@@ -81,6 +83,7 @@ export class ComponentsPage extends AppElement {
           <li>${linkedRow({ href: `/series/${seriesId}`, title: "P3 Dames A", subtitle: runners.league, compact: true })}</li>
         </ul>
       `)}
+      ${section("team-favourite", t("team"), html`${favouriteAction(this.savedTeam, () => (this.savedTeam = !this.savedTeam), "team")}`)}
 
       ${section("game-cards", t("games"), html`
         ${gameList({ games, focus, order: "asc", empty: t("noGames"), limit: this.limit, onMore: () => (this.limit = games.length) })}
@@ -88,6 +91,7 @@ export class ComponentsPage extends AppElement {
       ${section("compact-results", t("results"), html`
         ${teamResultList([games[0], games[2]], focus.teamId, today, games.length, () => {})}
       `)}
+      ${section("head-to-head-example", t("headToHead"), html`<div class="day-games">${gameCard(games[0], { showOutcomes: true })}</div>`)}
       ${section("standings", t("standings"), html`${standingsTable(standings, focus)}`)}
       ${section("calendar", t("componentCalendars"), html`
         <calendar-feed .path=${`/ics/series/${seriesId}.ics`} .note=${t("calendarTextSeries")}></calendar-feed>

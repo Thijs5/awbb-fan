@@ -93,26 +93,140 @@ test.describe("match page", () => {
     await page.goto(`/match/${SERIES}/${UPCOMING_GAME}`);
     const board = page.getByTestId("scoreboard");
     await expect(board).toContainText("RBC Auderghem");
-    await expect(board).toContainText("17:00");
+    await expect(page.locator(".match-date time")).toHaveText("17:00");
+    await expect(board.locator(".board-score")).toHaveCount(0);
     await expect(page.getByTestId("directions")).toHaveAttribute("href", /google\.com\/maps/);
-    await expect(page.locator(".kit .swatch-purple").first()).toBeVisible();
+    const homeRow = board.locator(".board-home");
+    const awayRow = board.locator(".board-away");
+    await expect(homeRow).toContainText("Domicile");
+    await expect(awayRow).toContainText("Extérieur");
+    const homeBounds = (await homeRow.boundingBox())!;
+    const awayBounds = (await awayRow.boundingBox())!;
+    expect(awayBounds.x).toBe(homeBounds.x);
+    expect(awayBounds.width).toBe(homeBounds.width);
+    expect(awayBounds.y).toBeGreaterThanOrEqual(homeBounds.y + homeBounds.height);
+    const kits = page.getByTestId("match-kits");
+    const kitToggle = kits.locator("summary");
+    const home = kits.locator(".match-kit-home");
+    const away = kits.locator(".match-kit-away");
+    await expect(home).toBeHidden();
     // earlier result (57–44) and the later return game
     const h2h = page.getByTestId("head-to-head").getByTestId("game");
     await expect(h2h).toHaveCount(2);
     await expect(h2h.first()).toContainText("57");
+    await expect(h2h.first().locator(".team-line").filter({ hasText: "RBC Éclair B" })).toContainText("Victoire");
+    await expect(h2h.first().locator(".team-line").filter({ hasText: "RBC Auderghem" })).toContainText("Défaite");
+    await expect(h2h.last().locator(".score-outcome")).toHaveCount(0);
     await shot(page, info, "45-match-upcoming");
     if (isDesktop(info)) {
       await page.getByTestId("directions").hover();
       await shot(page, info, "45b-hover-directions", { fullPage: false });
     }
+
+    await kitToggle.press("Enter");
+    await expect(home).toBeVisible();
+    await expect(home.locator(".match-kit-team")).toHaveText("RBC Auderghem");
+    await expect(away.locator(".match-kit-team")).toHaveText("RBC Éclair B");
+    await expect(home.locator("dt")).toHaveText(["Maillot", "Short"]);
+    await expect(home.locator("dd")).toHaveText(["Mauve", "Mauve"]);
+    await expect(away.locator("dd")).toHaveText(["Noir", "Noir"]);
+    await expect(away.locator(".swatch-black")).toHaveCount(2);
+    await page.getByRole("button", { name: "NL" }).click();
+    await expect(home.locator("dd")).toHaveText(["Paars", "Paars"]);
+    await expect(away.locator("dd")).toHaveText(["Zwart", "Zwart"]);
+    await page.getByRole("button", { name: "EN" }).click();
+    await expect(home.locator("dt")).toHaveText(["Jersey", "Shorts"]);
+    await expect(home.locator("dd")).toHaveText(["Purple", "Purple"]);
+    await expect(away.locator("dd")).toHaveText(["Black", "Black"]);
+    await expect(home.locator(".swatch-purple")).toHaveCount(2);
+    const shots = `e2e/screenshots/${info.project.name}`;
+    await kits.screenshot({ path: `${shots}/45c-match-kits-en.png`, animations: "disabled" });
+    if (isDesktop(info)) {
+      await kitToggle.hover();
+      await kits.screenshot({ path: `${shots}/45d-hover-kits-en.png`, animations: "disabled" });
+    }
+    await kitToggle.click();
+    await expect(home).toBeHidden();
   });
 
   test("played match shows the score", async ({ page }, info) => {
     await page.goto(`/match/${SERIES}/${PLAYED_GAME}`);
-    await expect(page.locator(".board-score")).toHaveText(/40\s*–\s*47/);
+    await expect(page.locator(".match-date time")).toHaveText("17:00");
+    const home = page.locator(".board-home");
+    const away = page.locator(".board-away");
+    await expect(home.locator(".board-score")).toHaveText("40");
+    await expect(home.locator(".score-outcome")).toHaveText("Défaite");
+    await expect(away.locator(".board-score")).toHaveText("47");
+    await expect(away.locator(".score-outcome")).toHaveText("Victoire");
+    const scores = await page.locator(".board-score").evaluateAll((elements) => elements.map((el) => {
+      const { right, top, bottom } = el.getBoundingClientRect();
+      return { right, top, bottom };
+    }));
+    expect(scores[0].right).toBe(scores[1].right);
+    expect(scores[0].bottom).toBeLessThan(scores[1].top);
+    await expect(page.getByRole("region", { name: "Adversaires communs" })).toContainText(
+      "Aucun résultat comparable contre un adversaire commun avant ce match.",
+    );
     await shot(page, info, "46-match-result", { fullPage: false });
-    await page.locator(".board-team").first().click();
+    const teamLink = home.locator(".board-team");
+    if (isDesktop(info)) {
+      await teamLink.hover();
+      await shot(page, info, "46b-hover-match-team", { fullPage: false });
+    }
+    await teamLink.click();
     await expect(page).toHaveURL(new RegExp(`/team/${OPPONENT_TEAM}$`));
+  });
+
+  test("a draw and missing kit colours are labelled under the affected team", async ({ page }) => {
+    await page.route(`**/api/series/${SERIES}`, async (route) => {
+      const response = await route.fetch();
+      const detail: import("../shared/types").SeriesDetail = await response.json();
+      const game = detail.games.find((game) => game.id === PLAYED_GAME)!;
+      game.away.score = game.home.score;
+      game.home.jersey = "Blanc";
+      game.home.shorts = "Bleu";
+      game.away.shorts = null;
+      await route.fulfill({ response, json: detail });
+    });
+    await page.goto(`/match/${SERIES}/${PLAYED_GAME}`);
+    const board = page.getByTestId("scoreboard");
+    await expect(board.locator(".score-outcome")).toHaveText(["Match nul", "Match nul"]);
+    const kits = page.getByTestId("match-kits");
+    await kits.locator("summary").click();
+    await expect(kits.locator(".match-kit-home dd")).toHaveText(["Blanc", "Bleu"]);
+    await expect(kits.locator(".match-kit-away dd")).toHaveText(["Bleu", "Non renseigné"]);
+  });
+
+  test("common opponents compare both teams and link to the earlier scores", async ({ page }, info) => {
+    await page.goto(`/match/${SERIES}/${UPCOMING_GAME}`);
+    const board = page.getByTestId("scoreboard");
+    await expect(board.locator(".board-standing")).toHaveCount(2);
+    const section = page.getByRole("region", { name: "Adversaires communs" });
+    const table = section.getByRole("table");
+    await expect(table.getByRole("columnheader", { name: "RBC Auderghem" })).toBeVisible();
+    await expect(table.getByRole("columnheader", { name: "RBC Éclair B" })).toBeVisible();
+    const runners = table.getByRole("row").filter({ hasText: "CRBB The Runners B" });
+    await expect(runners.getByRole("cell").nth(0)).toContainText("40–47");
+    await expect(runners.getByRole("cell").nth(0)).toContainText("Défaite");
+    await expect(runners.getByRole("cell").nth(0)).toContainText("Domicile");
+    await expect(runners.getByRole("cell").nth(1)).toContainText("81–35");
+    await expect(runners.getByRole("cell").nth(1)).toContainText("Victoire");
+    await expect(runners.getByRole("cell").nth(1)).toContainText("Extérieur");
+    const summary = table.getByRole("row").filter({ hasText: "Écart moyen" });
+    await expect(summary).toContainText("3 adversaires");
+    await expect(summary.getByRole("cell").nth(0)).toHaveText("+2,7");
+    await expect(summary.getByRole("cell").nth(1)).toHaveText("+28");
+    expect(await table.evaluate((el) => el.getBoundingClientRect().right)).toBeLessThanOrEqual(await page.evaluate(() => innerWidth));
+    const score = runners.getByRole("link", { name: "40–47" });
+    const shots = `e2e/screenshots/${info.project.name}`;
+    await page.evaluate(() => document.fonts.ready);
+    await section.screenshot({ path: `${shots}/49-common-opponents.png`, animations: "disabled" });
+    if (isDesktop(info)) {
+      await score.hover();
+      await section.screenshot({ path: `${shots}/49b-hover-common-opponents.png`, animations: "disabled" });
+    }
+    await score.click();
+    await expect(page).toHaveURL(new RegExp(`/match/${SERIES}/${PLAYED_GAME}$`));
   });
 
   test("unknown game in a known series", async ({ page }) => {

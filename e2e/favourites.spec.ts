@@ -1,6 +1,7 @@
-import { CLUB, SERIES, expect, isDesktop, shot, test } from "./helpers";
+import { CLUB, SERIES, TEAM, expect, isDesktop, shot, test } from "./helpers";
 
 const AUDERGHEM = 1282;
+const teamLabel = "P3D CRBB The Runners B";
 
 test.describe("several favourite clubs", () => {
   test.use({ fav: [CLUB, AUDERGHEM] });
@@ -56,6 +57,99 @@ test.describe("favourites storage", () => {
     await page.getByTestId("set-favourite").click();
     await page.goto("/");
     await expect(page.getByTestId("fav-switch").getByRole("link")).toHaveCount(3); // 2 clubs + "add"
+  });
+});
+
+test.describe("favourite teams", () => {
+  test("save a team without its club, open it from Home and remove it after reload", async ({ page }, info) => {
+    await page.goto(`/team/${TEAM}`);
+    const save = page.getByRole("button", { name: "Ajouter l’équipe aux favoris" });
+    await expect(save).toBeVisible();
+    if (isDesktop(info)) {
+      await save.hover();
+      await shot(page, info, "53-hover-save-team", { fullPage: false });
+    }
+    await save.click();
+    await expect(page.getByTestId("fav-badge")).toHaveText("Équipe suivie");
+    const teamRequests: string[] = [];
+    page.on("request", (request) => {
+      const path = new URL(request.url()).pathname;
+      if (path.startsWith("/api/teams/")) teamRequests.push(path);
+    });
+    await page.getByRole("link", { name: "Favoris", exact: true }).filter({ visible: true }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(teamLabel);
+    await expect(page.getByRole("tab", { name: /À venir/ })).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByRole("link", { name: "Trouver des clubs et des équipes" })).toHaveAttribute("href", "/clubs");
+    expect(teamRequests).toEqual([]);
+    await shot(page, info, "54-team-only-favourite", { fullPage: false });
+    await page.reload();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(teamLabel);
+    await page.getByTestId("remove-favourite").click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Choisissez vos clubs");
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem("favouriteTeams")!))).toEqual([]);
+  });
+
+  test("switch between a club and a team and load only the active view", async ({ page }, info) => {
+    await page.goto(`/club/${CLUB}`);
+    await page.getByTestId("set-favourite").click();
+    await page.goto(`/team/${TEAM}`);
+    await page.getByTestId("set-favourite").click();
+    const requests: string[] = [];
+    page.on("request", (request) => requests.push(new URL(request.url()).pathname));
+    await page.goto("/");
+    const switcher = page.getByTestId("fav-switch");
+    const club = switcher.getByRole("link", { name: "CRBB The Runners", exact: true });
+    const team = switcher.getByRole("link", { name: teamLabel, exact: true });
+    await expect(club).toHaveAttribute("aria-current", "page");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("CRBB The Runners");
+    expect(requests.some((path) => path.startsWith("/api/teams/"))).toBe(false);
+    await expect(team).toBeInViewport({ ratio: 1 });
+    if (isDesktop(info)) {
+      await team.hover();
+      await shot(page, info, "55-hover-mixed-favourites", { fullPage: false });
+    }
+    await team.click();
+    await expect(page).toHaveURL(new RegExp(`favTeam=75-${TEAM}$`));
+    await expect(team).toHaveAttribute("aria-current", "page");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(teamLabel);
+    expect(requests.filter((path) => path.startsWith("/api/teams/"))).toEqual([`/api/teams/${TEAM}`]);
+    expect(requests.filter((path) => path === `/api/series/${SERIES}`)).toHaveLength(0);
+    await shot(page, info, "56-mixed-favourites", { fullPage: false });
+    await page.getByRole("tab", { name: "Classement" }).click();
+    await expect(page.locator("tr.is-ours")).toContainText("CRBB The Runners B");
+    await club.click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("CRBB The Runners");
+    expect(await page.evaluate(() => localStorage.getItem("favouriteClubs"))).toBe(`[${CLUB}]`);
+  });
+
+  test("a past-season favourite can be removed or used to find the club’s current teams", async ({ page }) => {
+    await page.addInitScript((saved) => {
+      if (localStorage.getItem("favouriteTeams") === null) localStorage.setItem("favouriteTeams", JSON.stringify([saved]));
+    }, { seasonId: 74, teamId: TEAM, clubId: CLUB, label: teamLabel });
+    const teamRequests: string[] = [];
+    page.on("request", (request) => {
+      const path = new URL(request.url()).pathname;
+      if (path.startsWith("/api/teams/")) teamRequests.push(path);
+    });
+    await page.goto(`/?favTeam=74-${TEAM}`);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(teamLabel);
+    await expect(page.getByText("Cette équipe a été suivie lors d’une saison précédente.")).toBeVisible();
+    await expect(page.getByRole("link", { name: "Voir les équipes du club" })).toHaveAttribute("href", `/club/${CLUB}?view=teams`);
+    await expect(page.getByRole("tab", { name: /À venir/ })).toHaveCount(0);
+    expect(teamRequests).toEqual([]);
+    await page.getByTestId("remove-favourite").click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Choisissez vos clubs");
+  });
+
+  test("a saved team can be removed when season metadata is unavailable", async ({ page }) => {
+    await page.addInitScript((saved) => {
+      localStorage.setItem("favouriteTeams", JSON.stringify([saved]));
+    }, { seasonId: 75, teamId: TEAM, clubId: CLUB, label: teamLabel });
+    await page.route("**/api/meta", (route) => route.fulfill({ status: 503 }));
+    await page.goto("/");
+    await expect(page.getByRole("button", { name: "Réessayer" })).toBeVisible();
+    await page.getByTestId("remove-favourite").click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Choisissez vos clubs");
   });
 });
 

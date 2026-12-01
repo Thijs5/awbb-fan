@@ -1,4 +1,5 @@
 import { html, nothing } from "lit";
+import { appPath } from "../paths";
 import { lang, t } from "../store";
 import { icons } from "../templates";
 import { AppElement } from "./base";
@@ -36,7 +37,7 @@ export class CalendarFeed extends AppElement {
 
   render() {
     const sep = this.path.includes("?") ? "&" : "?";
-    const https = `${location.origin}${this.path}${sep}lang=${lang.get()}`;
+    const https = `${location.origin}${appPath(this.path)}${sep}lang=${lang.get()}`;
     const webcal = https.replace(/^https?:/, "webcal:");
     return html`<aside class="calendar-card" aria-label=${t("calendarTitle")}>
       <div class="calendar-icon" aria-hidden="true">${icons.calendar()}</div>

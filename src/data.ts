@@ -1,4 +1,5 @@
 import type { ReactiveController, ReactiveControllerHost } from "lit";
+import { appPath } from "./paths";
 
 const memory = new Map<string, Promise<unknown>>();
 
@@ -59,9 +60,10 @@ export class Data<T> implements ReactiveController {
 }
 
 export const api = {
-  clubs: "/api/clubs",
-  club: (id: number) => `/api/clubs/${id}`,
-  team: (id: number) => `/api/teams/${id}`,
-  seriesList: "/api/series",
-  series: (id: number) => `/api/series/${id}`,
+  meta: appPath("/api/meta"),
+  clubs: appPath("/api/clubs"),
+  club: (id: number) => appPath(`/api/clubs/${id}`),
+  team: (id: number) => appPath(`/api/teams/${id}`),
+  seriesList: appPath("/api/series"),
+  series: (id: number) => appPath(`/api/series/${id}`),
 };

@@ -2,6 +2,8 @@
 // background once the page is idle. Skipped on Data Saver / very slow networks.
 
 import { favourites } from "./store";
+import { api } from "./data";
+import { appPath } from "./paths";
 
 interface NetworkInformation {
   saveData?: boolean;
@@ -13,7 +15,7 @@ export function startLogoPrecache() {
 
   window.addEventListener("load", async () => {
     try {
-      const reg = await navigator.serviceWorker.register("/sw.js");
+      const reg = await navigator.serviceWorker.register(appPath("/sw.js"));
       const conn = (navigator as Navigator & { connection?: NetworkInformation }).connection;
       if (conn?.saveData || /(^|-)2g$/.test(conn?.effectiveType ?? "")) return;
 
@@ -35,7 +37,7 @@ async function priorityIds(): Promise<number[]> {
   const ids = new Set<number>(favourites.get());
   for (const fav of favourites.get()) {
     try {
-      const res = await fetch(`/api/clubs/${fav}`); // usually already in the HTTP cache
+      const res = await fetch(api.club(fav)); // usually already in the HTTP cache
       const { games } = (await res.json()) as { games: { home: { clubId: number | null }; away: { clubId: number | null } }[] };
       for (const g of games) for (const s of [g.home, g.away]) if (s.clubId) ids.add(s.clubId);
     } catch {}

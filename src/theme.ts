@@ -1,4 +1,5 @@
 import { Store } from "./store";
+import { storageKey } from "./paths";
 
 type Theme = "light" | "dark";
 
@@ -28,6 +29,6 @@ export function toggleTheme() {
   root.dataset.themeOverride = "";
   theme.set(next);
   try {
-    localStorage.setItem("theme", next);
+    localStorage.setItem(storageKey("theme"), next);
   } catch {}
 }

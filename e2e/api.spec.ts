@@ -46,6 +46,7 @@ test.describe("api", () => {
     const body = await res.text();
     expect(body.toLowerCase()).not.toContain("pin");
     const data = JSON.parse(body);
+    expect(data.seasonId).toBe(75);
     expect(data.team.name).toBe("CRBB The Runners B");
     expect(data.series[0].name).toBe("P3 Dames A");
     expect(data.games[0].venue.street).toBeTruthy();
