@@ -1075,13 +1075,14 @@ main {
   .standings-hint { display: none; }
 }
 :is(.standings, .stats-table) thead th {
+  height: 45px;
   font-size: 12px;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.05em;
   color: var(--muted);
   text-align: right;
-  padding: 10px 6px 8px;
+  padding: 0 5px;
   border-bottom: 1px solid var(--line);
 }
 :is(.standings, .stats-table) tbody :is(td, th) {
@@ -1105,7 +1106,8 @@ main {
   font-weight: 600;
   padding-left: 8px;
 }
-.standings .c-team {
+:is(.standings, .stats-table) .c-team {
+  padding-inline-start: 6px;
   text-align: left;
 }
 .standings .c-num {
@@ -1224,26 +1226,17 @@ main {
 .achievement-team strong {
   font-weight: 600;
 }
-.stats-table :is(th, td):nth-child(n + 3) {
-  padding-inline: 5px;
-}
-.stats-table thead th:nth-child(n + 3) {
-  padding-block: 0;
-}
 .stats-table td {
   white-space: nowrap;
 }
 .stats-table .c-team {
-  padding-inline-start: 10px;
-  text-align: left;
-  font-weight: 600;
   overflow-wrap: anywhere;
 }
 .stats-table th:nth-child(3) { width: 30px; }
 .stats-table th:nth-child(4) { width: 59px; }
 .stats-table th:nth-child(5) { width: 79px; }
 .stats-table th:nth-child(6) { width: 57px; }
-.stats-table th:nth-child(7) { width: 56px; }
+.stats-table th:nth-child(7) { width: 61px; }
 .stats-forfeit {
   display: block;
   padding-inline-start: 30px;
@@ -1252,7 +1245,7 @@ main {
 .stat-help-trigger {
   width: 100%;
   min-height: 44px;
-  padding: 6px 0;
+  padding: 0;
   border: 0;
   background: transparent;
   cursor: pointer;

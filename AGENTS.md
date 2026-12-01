@@ -18,6 +18,10 @@ Guidance for coding agents (and humans) working on awbb-fan.
   Reuse an existing component first, then extend it with a compatible variant
   if needed. Use tokens from `src/tokens.css`. Add an example to the gallery
   when you introduce or materially change a reusable component. See ADR 0004.
+- **Keep view switches steady.** When views share a switcher, keep the controls
+  and shared content aligned. For alternate tables such as Standings and
+  Statistics, share header height, typography and cell padding, and keep common
+  columns in place. Check the switch at 390px and on desktop. See ADR 0004.
 - **Every feature ships with Playwright e2e tests that write screenshots**
   (phone + desktop, including hover states on desktop) to `e2e/screenshots/`.
   After running them, critically review the screenshots and fix what you find.

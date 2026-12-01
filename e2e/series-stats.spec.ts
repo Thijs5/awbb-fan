@@ -1,7 +1,22 @@
+import type { Locator } from "@playwright/test";
 import type { Game, SeriesDetail } from "../shared/types";
-import { expect, isDesktop, SERIES, shot, test } from "./helpers";
+import { chooseLanguage, expect, isDesktop, SERIES, shot, test } from "./helpers";
 
 const matchId = 470352;
+
+function tableLayout(table: Locator) {
+  return table.evaluate((element: HTMLTableElement) => {
+    const header = element.tHead!.getBoundingClientRect();
+    const team = element.tBodies[0].rows[0].cells[1].getBoundingClientRect();
+    return {
+      headerTop: Math.round(header.top),
+      headerHeight: Math.round(header.height),
+      teamLeft: Math.round(team.left),
+      teamWidth: Math.round(team.width),
+      firstRowTop: Math.round(team.top),
+    };
+  });
+}
 
 test("series and matchup averages use eligible scores and retain official records", async ({ page }) => {
   await page.route(`**/api/series/${SERIES}`, async (route) => {
@@ -50,14 +65,17 @@ test("series statistics and pre-match comparison fit phone and desktop layouts",
   await expect(standings).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("heading", { name: "Classement", exact: true })).toBeVisible();
   const official = page.getByRole("table", { name: "Classement", exact: true });
-  const officialTableTop = (await official.boundingBox())!.y;
+  await shot(page, info, "85a-series-standings", { fullPage: false });
+  const officialLayout = await tableLayout(official);
+  const switcherPosition = await switcher.boundingBox();
   await statistics.click();
   await expect(statistics).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("heading", { name: "Statistiques de la série" })).toBeVisible();
   await expect(page).toHaveURL(/table=stats/);
   const section = page.getByRole("table", { name: "Statistiques de la série" });
   await expect(official).toHaveCount(0);
-  expect((await section.boundingBox())!.y).toBeCloseTo(officialTableTop);
+  expect(await tableLayout(section)).toEqual(officialLayout);
+  expect(await switcher.boundingBox()).toEqual(switcherPosition);
   const overview = page.getByRole("button", { name: "Statistiques de la série" });
   await overview.click();
   const overviewDialog = page.getByRole("dialog", { name: "Statistiques de la série" });
@@ -149,3 +167,33 @@ test("series statistics and pre-match comparison fit phone and desktop layouts",
   await stats.scrollIntoViewIfNeeded();
   await shot(page, info, "86-matchup-stats", { fullPage: false });
 });
+
+for (const { language, standings, statistics, title, scoringHelp } of [
+  { language: "FR", standings: "Classement", statistics: "Statistiques", title: "Statistiques de la série", scoringHelp: /Points marqués et encaissés par match/ },
+  { language: "NL", standings: "Rangschikking", statistics: "Statistieken", title: "Reeksstatistieken", scoringHelp: /Gescoorde punten en tegenpunten per wedstrijd/ },
+  { language: "EN", standings: "Standings", statistics: "Statistics", title: "Series statistics", scoringHelp: /Points scored and allowed per game/ },
+] as const) {
+  test(`statistics column labels fit on one line in ${language}`, async ({ page }, info) => {
+    await page.goto(`/series/${SERIES}`);
+    await chooseLanguage(page, language);
+    const official = page.getByRole("table", { name: standings, exact: true });
+    await expect(official).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    const officialLayout = await tableLayout(official);
+    await page.getByRole("button", { name: statistics, exact: true }).click();
+    const stats = page.getByRole("table", { name: title });
+    await expect(stats).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    expect(await tableLayout(stats)).toEqual(officialLayout);
+    const buttons = stats.getByRole("columnheader").getByRole("button");
+    const overflowingLabels = await buttons.evaluateAll((elements) => elements.flatMap((button) => {
+      const text = document.createRange();
+      text.selectNodeContents(button);
+      const lines = text.getClientRects();
+      return lines.length === 1 && lines[0].width <= button.clientWidth ? [] : [button.textContent];
+    }));
+    expect(overflowingLabels).toEqual([]);
+    if (isDesktop(info)) await stats.getByRole("button", { name: scoringHelp }).hover();
+    await shot(page, info, `85d-series-stats-${language.toLowerCase()}`, { fullPage: false });
+  });
+}

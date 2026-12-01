@@ -30,6 +30,14 @@ Use the shared view switcher for compact, mutually exclusive choices within a
 view. Use icons with accessible names for familiar layout choices. Use visible
 labels for choices such as Highs and Lows. The component gallery shows both forms.
 
+When switching between related views, keep the switcher and the start of the
+content in the same position. Alternate tables share header height, typography
+and cell padding. Keep shared columns aligned so ranks and team names stay in
+place when switching between Standings and Statistics. Use compact column
+labels that fit on one line in each language, with the full description
+available to assistive technology or in column help. Verify at 390px and on
+desktop.
+
 Build gallery examples with the same templates and elements that pages use.
 The gallery loads on demand with fixed sample data and uses the app’s theme and
 language controls. Add or update its examples when shared components change,
