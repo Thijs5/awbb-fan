@@ -6,7 +6,7 @@ import { Data, api } from "../data";
 import { dayHeading, scoringMargin, shortDate } from "../format";
 import { LOCALES } from "../i18n";
 import { commonOpponents } from "../match-opponents";
-import { setTitle } from "../router";
+import { getParam, setParam, setTitle, visibleLimit } from "../router";
 import { lang, t } from "../store";
 import { awaitData, emptyState, formBadges, gameList, gameStatusTag, icons, kit, logo, matchupStats, scoreOutcome } from "../templates";
 import { AppElement } from "./base";
@@ -25,26 +25,20 @@ export class MatchPage extends AppElement {
   static properties = {
     seriesId: { type: Number, attribute: "series-id" },
     gameId: { type: Number, attribute: "game-id" },
-    venueMapActive: { state: true },
   };
 
   seriesId = 0;
   gameId = 0;
-  private venueMapActive = false;
   private data = new Data<SeriesDetail>(this);
-
-  willUpdate(changed: Map<string, unknown>) {
-    if (changed.has("seriesId") || changed.has("gameId") || !navigator.onLine) this.venueMapActive = false;
-  }
 
   private venueMap({ lat, lng }: Venue) {
     if (!navigator.onLine || lat == null || lng == null || !Number.isFinite(lat) || !Number.isFinite(lng)) return nothing;
     const bbox = [lng - 0.0044, lat - 0.002, lng + 0.0044, lat + 0.002].map((value) => value.toFixed(5)).join(",");
     const params = new URLSearchParams({ bbox, layer: "mapnik", marker: `${lat},${lng}` });
-    const active = this.venueMapActive;
+    const active = getParam("map") === "interactive";
     return html`<div class="venue-map-actions">
         <button type="button" class="button" aria-controls="venue-map"
-          @click=${() => { this.venueMapActive = !this.venueMapActive; }}>
+          @click=${() => setParam("map", active ? null : "interactive")}>
           ${t(active ? "venueMapExit" : "venueMapInteract")}
         </button>
       </div>
@@ -91,6 +85,8 @@ export class MatchPage extends AppElement {
     const byTeam = new Map(standings.map((r) => [r.teamId, r]));
     const played = hasScore(game);
     const h2h = meetings(game, games).filter((g) => g.id !== game.id);
+    const limit = visibleLimit(50);
+    const kitsOpen = getParam("kits") === "open";
     const maps = mapsUrl(game);
     const addr = address(game);
     const time = game.status === "scheduled" || played ? game.time : null;
@@ -126,8 +122,11 @@ export class MatchPage extends AppElement {
           </div>` : nothing}
           ${game.ref ? html`<div class="fact"><dt>${t("gameNo")}</dt><dd>${game.ref}</dd></div>` : nothing}
         </dl>` : nothing}
-        <details class="match-kits" data-testid="match-kits">
-          <summary><span>${t("kitColours")}</span>${icons.chevron()}</summary>
+        <details class="match-kits" data-testid="match-kits" ?open=${kitsOpen}>
+          <summary @click=${(event: MouseEvent) => {
+            event.preventDefault();
+            setParam("kits", kitsOpen ? null : "open");
+          }}><span>${t("kitColours")}</span>${icons.chevron()}</summary>
           <div class="match-kit-pair">${teamKit(game.home, "home")}${teamKit(game.away, "away")}</div>
         </details>
       </div>
@@ -142,8 +141,8 @@ export class MatchPage extends AppElement {
           order: "asc",
           empty: t("firstMeeting"),
           showSeries: false,
-          limit: 50,
-          onMore: () => {},
+          limit,
+          onMore: () => setParam("limit", String(limit + 50)),
         })}
       </section>
       ${this.opponentComparison(game, games)}

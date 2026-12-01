@@ -9,7 +9,7 @@ FR / NL / EN, built for phones first.
 
 ## Features
 
-- Save favourite clubs and switch between them on the home screen.
+- Save shortcuts to favourite clubs and teams on the home screen.
 - Use the header search to find clubs by name or town and jump to their teams.
 - Upcoming games and results per club, filterable per team (P2D A, U14H, …).
 - Standings with form, and all series by province.

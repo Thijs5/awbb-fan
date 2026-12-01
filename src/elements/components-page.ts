@@ -1,10 +1,10 @@
 import { html, type TemplateResult } from "lit";
 import { belgianToday } from "../format";
-import { setTitle } from "../router";
+import { getParam, setParam, setTitle, visibleLimit } from "../router";
 import { t } from "../store";
-import { teamResultList, teamUpcomingSchedule } from "../team-games";
+import { filteredTeamLink, teamResultList, teamUpcomingSchedule } from "../team-games";
 import {
-  awaitData, chips, clubHeading, clubRowLink, emptyState, favouriteAction, gameCard, gameList, icons, kit,
+  awaitData, chips, clubHeading, clubRowLink, clubRowSubtitle, emptyState, favouriteToggle, gameCard, gameList, icons, kit,
   linkedRow, logo, matchupStats, multiChips, offlineNote, searchField, segmented, standingsView, viewSwitcher,
 } from "../templates";
 import { AppElement } from "./base";
@@ -25,35 +25,30 @@ function section(id: string, title: string, examples: TemplateResult) {
 
 export class ComponentsPage extends AppElement {
   static properties = {
-    query: { state: true },
-    league: { state: true },
-    selected: { state: true },
-    view: { state: true },
-    showStats: { state: true },
-    showWorst: { state: true },
     favourite: { state: true },
     savedTeam: { state: true },
-    limit: { state: true },
-    grouped: { state: true },
     retrySucceeded: { state: true },
   };
 
-  private query = "";
-  private league: string | null = null;
-  private selected: string[] = ["Bxl-BW"];
-  private view: "results" | "upcoming" = "results";
-  private showStats = false;
-  private showWorst = false;
   private favourite = false;
   private savedTeam = false;
-  private limit = 2;
-  private grouped = false;
   private retrySucceeded = false;
 
   render() {
     setTitle(t("componentGallery"));
+    const query = getParam("q") ?? "";
+    const wanted = getParam("league");
+    const league = leagues.find(({ value }) => value === wanted)?.value ?? null;
+    const multi = getParam("leagues");
+    const selectedLeagues = leagues.map(({ value }) => value).filter((value) => multi?.split(",").includes(value));
+    const selected = multi === "all" || selectedLeagues.length ? selectedLeagues : ["Bxl-BW"];
+    const view = getParam("view") === "upcoming" ? "upcoming" : "results";
+    const showStats = getParam("table") === "stats";
+    const showWorst = getParam("demoAchievements") === "worst";
+    const grouped = getParam("layout") === "grouped";
     const today = belgianToday();
     const focus = { teamId: standings[0].teamId };
+    const exampleTeam = games[0].away;
     return html`<div class="page component-gallery">
       <header>
         <h1 class="page-title">${t("componentGallery")}</h1>
@@ -73,35 +68,40 @@ export class ComponentsPage extends AppElement {
       `)}
 
       ${section("controls", t("componentControls"), html`
-        ${searchField(this.query, t("searchClub"), (value) => (this.query = value))}
-        ${chips(t("league"), this.league, [{ value: null, label: t("allProvinces") }, ...leagues], (value) => (this.league = value))}
-        ${multiChips(t("clubs"), t("allProvinces"), this.selected, leagues, (value) => (this.selected = value))}
-        ${segmented("gallery-views", t("games"), this.view, [
+        ${searchField(query, t("searchClub"), (value) => setParam("q", value, { replace: true }))}
+        ${chips(t("league"), league, [{ value: null, label: t("allProvinces") }, ...leagues], (value) => setParam("league", value))}
+        ${multiChips(t("clubs"), t("allProvinces"), selected, leagues, (value) =>
+          setParam("leagues", value.length === 1 && value[0] === "Bxl-BW" ? null : value.join(",") || "all"))}
+        ${segmented("gallery-views", t("games"), view, [
           { value: "results", label: t("results") },
           { value: "upcoming", label: t("upcoming") },
-        ], (value) => (this.view = value), html`<div class="day-games">${gameCard(games[this.view === "upcoming" ? 1 : 0])}</div>`)}
+        ], (value) => setParam("view", value === "upcoming" ? value : null), html`<div class="day-games">${gameCard(games[view === "upcoming" ? 1 : 0])}</div>`)}
         <div class="component-inline">
           <span>${t("achievementView")}</span>
-          ${viewSwitcher(t("achievementView"), this.showWorst, [
+          ${viewSwitcher(t("achievementView"), showWorst, [
             { value: false, label: t("achievementHighs") },
             { value: true, label: t("achievementLows") },
-          ], (value) => (this.showWorst = value))}
+          ], (value) => setParam("demoAchievements", value ? "worst" : null))}
         </div>
-        ${favouriteAction(this.favourite, () => (this.favourite = !this.favourite))}
         <div class="component-settings"><span>${t("settings")}</span><settings-picker></settings-picker></div>
       `)}
 
       ${section("directory", t("componentDirectory"), html`
-        ${clubHeading(runners, html`<h3>${runners.name}</h3>`, html`<p class="muted">${runners.city}</p>`)}
+        ${clubHeading(runners, html`<h3>${runners.name}</h3>`, html`<p class="muted">${runners.city}</p>`, favouriteToggle(this.favourite, () => (this.favourite = !this.favourite)))}
         <ul class="list">
           <li>${clubRowLink(runners, "component-club-row")}</li>
+          <li>${linkedRow({
+            href: `/team/${exampleTeam.teamId}`, title: exampleTeam.teamFull || exampleTeam.team,
+            subtitle: clubRowSubtitle(runners),
+            leading: logo(exampleTeam.clubId, null, exampleTeam.team, 36),
+          })}</li>
           <li>${linkedRow({ href: `/series/${seriesId}`, title: "P3 Dames A", subtitle: runners.league, compact: true })}</li>
         </ul>
       `)}
-      ${section("team-favourite", t("team"), html`${favouriteAction(this.savedTeam, () => (this.savedTeam = !this.savedTeam), "team")}`)}
+      ${section("team-favourite", t("team"), html`${favouriteToggle(this.savedTeam, () => (this.savedTeam = !this.savedTeam), "team")}`)}
 
       ${section("game-cards", t("games"), html`
-        ${gameList({ games, focus, order: "asc", empty: t("noGames"), limit: this.limit, onMore: () => (this.limit = games.length) })}
+        ${gameList({ games, focus, order: "asc", empty: t("noGames"), limit: visibleLimit(2), onMore: () => setParam("limit", String(games.length)) })}
       `)}
       ${section("recent-form", t("formRecent"), html`
         ${gameList({ games: games.slice(1, 2), pool: games, standings, focus,
@@ -112,17 +112,18 @@ export class ComponentsPage extends AppElement {
       `)}
       ${section("team-schedule", t("upcoming"), html`
         ${teamUpcomingSchedule({
-          games: games.slice(1), pool: games, teamId: focus.teamId, grouped: this.grouped,
+          games: games.slice(1), pool: games, teamId: focus.teamId, grouped,
+          teamLink: filteredTeamLink(exampleTeam.teamId, "P3D B"),
           seriesForms: new Map([[seriesId, Object.fromEntries(standings.map((row) => [row.teamId, row.form]))]]),
-          onToggle: () => (this.grouped = !this.grouped), limit: games.length, onMore: () => {},
+          onToggle: () => setParam("layout", grouped ? null : "grouped"), limit: games.length, onMore: () => {},
         })}
       `)}
       ${section("head-to-head-example", t("headToHead"), html`<div class="day-games">${gameCard(games[0], { showOutcomes: true })}</div>`)}
-      ${section("standings", t("standings"), standingsView(standings, games, seriesId, focus, this.showStats, (value) => (this.showStats = value)))}
+      ${section("standings", t("standings"), standingsView(standings, games, seriesId, focus, showStats, (value) => setParam("table", value ? "stats" : null)))}
       ${matchupStats(games[1], games)}
       ${section("calendar", t("componentCalendars"), html`
         <calendar-feed .path=${`/ics/series/${seriesId}.ics`} .note=${t("calendarTextSeries")}></calendar-feed>
-        <calendar-feed .path=${`/ics/club/${auderghem.id}.ics`}></calendar-feed>
+        <calendar-feed .optionsParam=${"clubCalendar"} .path=${`/ics/club/${auderghem.id}.ics`}></calendar-feed>
       `)}
       ${section("states", t("componentStates"), html`
         ${offlineNote(Date.parse("2026-11-30T09:00:00Z"))}

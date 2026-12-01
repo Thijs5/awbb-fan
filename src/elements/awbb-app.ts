@@ -2,7 +2,7 @@ import { appPath, appRelativePath } from "../paths";
 import { html, nothing, type TemplateResult } from "lit";
 import { until } from "lit/directives/until.js";
 import { interceptLinks, isPlainClick, navigate, setTitle } from "../router";
-import { favourites, t, Watch } from "../store";
+import { t, Watch } from "../store";
 import { appNotice, awaitData, icons } from "../templates";
 import { appUpdate, dismissInstallHint, installApp, installHint } from "../pwa";
 import { AppElement } from "./base";
@@ -56,19 +56,18 @@ export class AwbbApp extends AppElement {
     if (!isPlainClick(event)) return;
     event.preventDefault();
     if (location.pathname === appPath("/search")) this.closeSearch();
-    else navigate(appPath("/search"), { state: { openedSearch: true } });
+    else navigate(appPath("/search"), { state: { searchBackSteps: 1 } });
   }
 
   private closeSearch() {
     if (this.restoreSearchFocus) return;
     this.restoreSearchFocus = true;
-    if (history.state?.openedSearch) history.back();
+    if (history.state?.searchBackSteps) history.go(-history.state.searchBackSteps);
     else navigate(appPath("/"), { replace: true });
   }
 
   private page() {
     const path = appRelativePath(location.pathname) ?? "";
-    const favs = favourites.get();
     let m: RegExpMatchArray | null;
     if (path === "/components") {
       this.componentGallery ??= import("./components-page").then(
@@ -81,7 +80,7 @@ export class AwbbApp extends AppElement {
     if (path === "/search") return { section: "search", el: html`<search-page></search-page>` };
     if (path === "/clubs") return { section: "clubs", el: html`<clubs-page></clubs-page>` };
     if ((m = path.match(/^\/club\/(\d+)$/))) {
-      return { section: favs.includes(Number(m[1])) ? "home" : "clubs", el: html`<club-page club-id=${m[1]}></club-page>` };
+      return { section: "clubs", el: html`<club-page club-id=${m[1]}></club-page>` };
     }
     if (path === "/competitions") return { section: "competitions", el: html`<competitions-page></competitions-page>` };
     if ((m = path.match(/^\/series\/(\d+)$/))) return { section: "competitions", el: html`<series-page series-id=${m[1]}></series-page>` };

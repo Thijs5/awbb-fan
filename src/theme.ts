@@ -1,5 +1,6 @@
 import { Store } from "./store";
 import { storageKey } from "./paths";
+import { getParam, route, setParam } from "./router";
 
 type Theme = "light" | "dark";
 export const themeModes = ["auto", "light", "dark"] as const;
@@ -8,9 +9,14 @@ export type ThemeMode = (typeof themeModes)[number];
 const root = document.documentElement;
 const darkPreference = matchMedia("(prefers-color-scheme: dark)");
 const systemTheme = (): Theme => darkPreference.matches ? "dark" : "light";
-const initial = root.dataset.themeMode;
+const parseMode = (mode: string | null) => themeModes.find((value) => value === mode);
+const urlMode = () => parseMode(getParam("theme"));
+let preference: ThemeMode = "auto";
+try {
+  preference = parseMode(localStorage.getItem(storageKey("theme"))) ?? "auto";
+} catch {}
 
-export const themeMode = new Store<ThemeMode>(initial === "light" || initial === "dark" ? initial : "auto");
+export const themeMode = new Store<ThemeMode>(urlMode() ?? preference);
 
 function applyTheme() {
   const mode = themeMode.get();
@@ -24,13 +30,18 @@ function applyTheme() {
 
 applyTheme();
 themeMode.subscribe(applyTheme);
+route.subscribe(() => themeMode.set(urlMode() ?? preference));
 darkPreference.addEventListener("change", () => {
   if (themeMode.get() === "auto") applyTheme();
 });
 
 export function setThemeMode(mode: ThemeMode) {
-  themeMode.set(mode);
+  const previous = themeMode.get();
+  // Keep the previous entry stable when changing the device fallback.
+  if (!urlMode() && previous !== mode) setParam("theme", previous, { replace: true });
+  preference = mode;
   try {
     localStorage.setItem(storageKey("theme"), mode);
   } catch {}
+  setParam("theme", mode);
 }

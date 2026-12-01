@@ -3,6 +3,7 @@ import { appPath } from "./paths";
 
 import { html, nothing, svg, type TemplateResult } from "lit";
 import { ifDefined } from "lit/directives/if-defined.js";
+import { live } from "lit/directives/live.js";
 import type { Club, FormByTeam, Game, Side, Standing } from "../shared/types";
 import type { Loadable } from "./data";
 import { parseColours } from "../shared/colors";
@@ -40,6 +41,7 @@ export const icons = {
   chevron: () =>
     html`<svg class="chevron" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m9 6 6 6-6 6" /></svg>`,
   search: () => svgIcon(svg`<circle cx="11" cy="11" r="6.5" /><path d="m16 16 4 4" />`, 18),
+  plus: () => svgIcon(svg`<path d="M12 5v14M5 12h14" />`, 18),
   close: () => svgIcon(svg`<path d="m6 6 12 12M18 6 6 18" />`, 18),
   settings: () => svgIcon(svg`<path d="M10 3h4l.7 2.8 2 .9 2.5-1.3 2 3.5-2.1 2v2.2l2.1 2-2 3.5-2.5-1.3-2 .9-.7 2.8h-4l-.7-2.8-2-.9-2.5 1.3-2-3.5 2.1-2v-2.2l-2.1-2 2-3.5 2.5 1.3 2-.9z" /><circle cx="12" cy="12" r="3" />`, 20),
   sun: () => svgIcon(svg`<circle cx="12" cy="12" r="4" /><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5" />`, 18),
@@ -61,10 +63,11 @@ export const icons = {
 
 // ---------- headings and directory rows ----------
 
-export function clubHeading(club: { id: number | null; logo: string | null; name: string }, title: TemplateResult, details: TemplateResult) {
+export function clubHeading(club: { id: number | null; logo: string | null; name: string }, title: TemplateResult, details: TemplateResult, action?: TemplateResult) {
   return html`<header class="club-head">
     ${logo(club.id, club.logo, club.name, 64)}
     <div class="club-head-text">${title}${details}</div>
+    ${action ?? nothing}
   </header>`;
 }
 
@@ -89,24 +92,26 @@ export function linkedRow({
   </a>`;
 }
 
+export function clubRowSubtitle({ city, league }: Club) {
+  return [city, city === league ? "" : league].filter(Boolean).join(" · ") || undefined;
+}
+
 export function clubRowLink(club: Club, testId: string, trailing?: TemplateResult | typeof nothing) {
   return linkedRow({
     href: `/club/${club.id}`,
     title: club.name,
-    subtitle: [club.city, club.league === club.city ? "" : club.league].filter(Boolean).join(" · "),
+    subtitle: clubRowSubtitle(club),
     leading: logo(club.id, club.logo, club.name, 36),
     trailing,
     testId,
   });
 }
 
-export function favouriteAction(active: boolean, toggle: () => void, kind: "club" | "team" = "club") {
-  return html`<div class="club-actions">
-    ${active
-      ? html`<span class="fav-badge" data-testid="fav-badge">${icons.star(true)} ${t(kind === "team" ? "teamSaved" : "isFavourite")}</span>
-          <button type="button" class="link-button" @click=${toggle} data-testid="remove-favourite">${t("removeFavourite")}</button>`
-      : html`<button type="button" class="button" @click=${toggle} data-testid="set-favourite">${icons.star()} ${t(kind === "team" ? "saveTeam" : "setFavourite")}</button>`}
-  </div>`;
+export function favouriteToggle(active: boolean, toggle: () => void, kind: "club" | "team" = "club") {
+  return html`<button type="button" class="button favourite-toggle" aria-pressed=${active}
+    aria-label=${t(kind === "team" ? "favouriteTeam" : "favouriteClub")}
+    title=${t(active ? "removeFavourite" : kind === "team" ? "saveTeam" : "setFavourite")}
+    @click=${toggle} data-testid="favourite-toggle">${icons.star(active)}</button>`;
 }
 
 // ---------- loading / error ----------
@@ -243,7 +248,7 @@ export function searchField(value: string, placeholder: string, onInput: (v: str
     ${icons.search()}
     <input
       type="search"
-      .value=${value}
+      .value=${live(value)}
       @input=${(e: Event) => onInput((e.target as HTMLInputElement).value)}
       placeholder=${placeholder}
       aria-label=${placeholder}

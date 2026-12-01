@@ -27,8 +27,10 @@ export class ClubLogo extends LitElement {
   }
 
   private sources(): string[] {
-    if (!this.src) return [];
-    return [this.clubId ? appPath(`/logos/${this.clubId}.webp`) : null, appPath(this.src)].filter((s): s is string => !!s);
+    return [
+      this.clubId ? appPath(`/logos/${this.clubId}.webp`) : null,
+      this.src ? appPath(this.src) : null,
+    ].filter((source): source is string => source !== null);
   }
 
   render() {

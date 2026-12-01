@@ -10,6 +10,14 @@ export const route = new Store<string>(current());
 addEventListener("popstate", () => route.set(current()));
 
 export function navigate(to: string, { state = null, replace = false }: { state?: object | null; replace?: boolean } = {}) {
+  const theme = getParam("theme");
+  if (theme === "auto" || theme === "light" || theme === "dark") {
+    const target = new URL(to, location.href);
+    if (target.origin === location.origin && !target.searchParams.has("theme")) {
+      target.searchParams.set("theme", theme);
+      to = target.pathname + target.search + target.hash;
+    }
+  }
   if (to === current()) return;
   if (replace) history.replaceState(state, "", to);
   else history.pushState(state, "", to);
@@ -21,14 +29,31 @@ export function getParam(name: string): string | null {
   return new URLSearchParams(location.search).get(name);
 }
 
-/** Changes a query parameter without adding a history entry. */
-export function setParam(name: string, value: string | null) {
+export function setParam(name: string, value: string | null, options?: { replace?: boolean }) {
+  setParams({ [name]: value }, options);
+}
+
+/** Update the current view without moving focus or scrolling to the top. */
+export function setParams(values: Record<string, string | null>, { replace = false } = {}) {
   const p = new URLSearchParams(location.search);
-  if (value === null || value === "") p.delete(name);
-  else p.set(name, value);
+  const before = p.toString();
+  for (const [name, value] of Object.entries(values)) {
+    if (value === null || value === "") p.delete(name);
+    else p.set(name, value);
+  }
   const qs = p.toString();
-  history.replaceState(null, "", location.pathname + (qs ? "?" + qs : "") + location.hash);
+  if (qs === before) return;
+  const url = location.pathname + (qs ? "?" + qs : "") + location.hash;
+  const state = history.state;
+  if (replace) history.replaceState(state, "", url);
+  else history.pushState(state?.searchBackSteps ? { ...state, searchBackSteps: state.searchBackSteps + 1 } : state, "", url);
   route.set(current());
+}
+
+export function visibleLimit(defaultLimit: number): number {
+  const raw = getParam("limit");
+  const value = raw && /^[1-9]\d*$/.test(raw) ? Number(raw) : 0;
+  return Number.isSafeInteger(value) && value > defaultLimit ? value : defaultLimit;
 }
 
 export function isPlainClick(event: MouseEvent) {

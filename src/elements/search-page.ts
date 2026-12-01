@@ -2,16 +2,13 @@ import { appPath } from "../paths";
 import { html, nothing } from "lit";
 import type { Club } from "../../shared/types";
 import { Data, api } from "../data";
-import { setTitle } from "../router";
+import { getParam, setParam, setTitle } from "../router";
 import { favourites, t } from "../store";
 import { awaitData, clubRowLink, emptyState, filterCount, icons, normalize, searchField } from "../templates";
 import { AppElement } from "./base";
 
 /** Quick lookup of clubs; teams are reached through their club (Teams tab). */
 export class SearchPage extends AppElement {
-  static properties = { query: { state: true } };
-
-  query = "";
   private data = new Data<Club[]>(this);
 
   firstUpdated() {
@@ -20,15 +17,16 @@ export class SearchPage extends AppElement {
 
   render() {
     setTitle(t("search"));
+    const query = getParam("q") ?? "";
     return html`<div class="page">
       <h1 class="visually-hidden">${t("search")}</h1>
-      ${searchField(this.query, t("searchClub"), (v) => (this.query = v))}
-      ${awaitData(this.data.use(api.clubs), (clubs) => this.results(clubs))}
+      ${searchField(query, t("searchClub"), (v) => setParam("q", v, { replace: true }))}
+      ${awaitData(this.data.use(api.clubs), (clubs) => this.results(clubs, query))}
     </div>`;
   }
 
-  private results(clubs: Club[]) {
-    const q = normalize(this.query.trim());
+  private results(clubs: Club[], query: string) {
+    const q = normalize(query.trim());
     // Name matches first, then town matches.
     const byName = q ? clubs.filter((c) => normalize(c.name).includes(q)) : [];
     const byTown = q ? clubs.filter((c) => !byName.includes(c) && normalize(c.city).includes(q)) : [];

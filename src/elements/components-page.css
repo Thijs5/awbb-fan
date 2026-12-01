@@ -54,6 +54,6 @@ components-page {
   justify-self: end;
 }
 
-.component-section :is(.calendar-card, .chips, .club-actions, .search, .segmented) {
+.component-section :is(.calendar-card, .chips, .search, .segmented) {
   margin-block: 0;
 }

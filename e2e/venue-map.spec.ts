@@ -71,6 +71,7 @@ test("the venue preview scrolls with the page until the map is activated", async
     await activate.tap();
   }
   await expect(exit).toBeVisible();
+  await expect(page).toHaveURL(/map=interactive$/);
   await expect(map).not.toHaveAttribute("inert", "");
   await shot(page, info, "venue-map-active", { fullPage: false });
 
@@ -105,6 +106,7 @@ test("the venue address and directions stay available when the map goes offline"
   await expect(address).toHaveText(addressText);
 
   await context.setOffline(false);
-  await expect(page.getByRole("button", { name: "Interagir avec la carte" })).toBeVisible();
-  await expect(page.locator("iframe#venue-map")).toHaveAttribute("inert", "");
+  await expect(page.getByRole("button", { name: "Reprendre le défilement" })).toBeVisible();
+  await page.reload();
+  await expect(page.locator("iframe#venue-map")).not.toHaveAttribute("inert", "");
 });

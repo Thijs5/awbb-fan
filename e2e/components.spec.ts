@@ -28,11 +28,13 @@ test("the component gallery uses interactive examples and the app theme", async 
   await expect(achievementSwitch.getByRole("button", { name: "Points forts" })).toHaveAttribute("aria-pressed", "true");
   await achievementSwitch.getByRole("button", { name: "Points faibles" }).press("Space");
   await expect(achievementSwitch.getByRole("button", { name: "Points faibles" })).toHaveAttribute("aria-pressed", "true");
-  await controls.getByTestId("set-favourite").click();
-  await expect(controls.getByTestId("fav-badge")).toBeVisible();
+  const directory = gallery.getByRole("region", { name: "Annuaire" });
+  const clubFavourite = directory.getByTestId("favourite-toggle");
+  await clubFavourite.click();
+  await expect(clubFavourite).toHaveAttribute("aria-pressed", "true");
   const teamFavourite = gallery.getByRole("region", { name: "Équipe", exact: true });
-  await teamFavourite.getByTestId("set-favourite").click();
-  await expect(teamFavourite.getByTestId("fav-badge")).toHaveText("Équipe suivie");
+  await teamFavourite.getByTestId("favourite-toggle").click();
+  await expect(teamFavourite.getByTestId("favourite-toggle")).toHaveAttribute("aria-pressed", "true");
 
   const shots = `e2e/screenshots/${info.project.name}`;
   const sectionShot = { animations: "disabled", style: ".topbar,.tabbar{visibility:hidden!important}" } as const;
@@ -43,7 +45,6 @@ test("the component gallery uses interactive examples and the app theme", async 
   if (isDesktop(info)) await achievementSwitch.getByRole("button", { name: "Points forts" }).hover();
   await controls.screenshot({ ...sectionShot, path: `${shots}/70c-component-controls.png` });
   if (isDesktop(info)) {
-    const directory = gallery.getByRole("region", { name: "Annuaire" });
     await directory.scrollIntoViewIfNeeded();
     await gallery.getByTestId("component-club-row").hover();
     await directory.screenshot({ ...sectionShot, path: `${shots}/70b-hover-component-row.png` });

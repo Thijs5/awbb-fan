@@ -9,9 +9,6 @@ import { AppElement } from "./base";
 const ORG_ORDER = ["National", "AWBB", "Bxl-BW", "Hainaut", "Liège", "Luxembourg", "Namur"];
 
 export class CompetitionsPage extends AppElement {
-  static properties = { query: { state: true } };
-
-  query = "";
   private data = new Data<Series[]>(this);
 
   render() {
@@ -23,13 +20,15 @@ export class CompetitionsPage extends AppElement {
   }
 
   private browser(list: Series[]) {
-    const org = getParam("org");
+    const wanted = getParam("org");
     const orgs = [...new Set(list.map((s) => s.organization))].sort((a, b) => {
       const ia = ORG_ORDER.indexOf(a);
       const ib = ORG_ORDER.indexOf(b);
       return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) || a.localeCompare(b);
     });
-    const q = normalize(this.query.trim());
+    const org = orgs.find((value) => value === wanted) ?? null;
+    const query = getParam("q") ?? "";
+    const q = normalize(query.trim());
     const map = new Map<string, Series[]>();
     for (const s of list) {
       if (org && s.organization !== org) continue;
@@ -48,7 +47,7 @@ export class CompetitionsPage extends AppElement {
       .sort((a, b) => a.order - b.order || a.name.localeCompare(b.name, "fr"));
 
     return html`
-      ${searchField(this.query, t("searchSeries"), (v) => (this.query = v))}
+      ${searchField(query, t("searchSeries"), (v) => setParam("q", v, { replace: true }))}
       ${chips<string>(t("competitions"), org, [{ value: null, label: t("allProvinces") }, ...orgs.map((o) => ({ value: o, label: o }))], (v) =>
         setParam("org", v),
       )}

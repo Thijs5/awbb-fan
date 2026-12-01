@@ -6,6 +6,12 @@ import { belgianToday, dayHeading, shortDate } from "./format";
 import { lang, t } from "./store";
 import { emptyState, fixtureForm, gameList, gameStatusTag, icons, viewSwitcher, logo, matchLink, previousScore, resultBadge, showMoreButton } from "./templates";
 
+export function filteredTeamLink(teamId: number, label: string) {
+  return html`<a class="button club-filter-team-link" href=${appPath(`/team/${teamId}`)}>
+    ${t("viewFilteredTeam", { team: label })} ${icons.chevron()}
+  </a>`;
+}
+
 function opponentDetails(game: Game, atHome: boolean, extra: TemplateResult | typeof nothing, status: TemplateResult | typeof nothing = nothing, form?: Standing["form"]) {
   const opponent = atHome ? game.away : game.home;
   const name = html`<a class="team-game-name" href=${appPath(`/team/${opponent.teamId}`)}>${opponent.team}</a>`;
@@ -27,24 +33,26 @@ export function teamUpcomingSchedule(opts: {
   pool: Game[];
   teamId: number;
   grouped: boolean;
+  teamLink?: TemplateResult;
   seriesForms?: ReadonlyMap<number, FormByTeam>;
   onToggle: () => void;
   limit: number;
   onMore: () => void;
 }) {
-  const { games, pool, teamId, grouped, seriesForms, onToggle, limit, onMore } = opts;
-  if (!games.length) return emptyState(t("noUpcoming"));
+  const { games, pool, teamId, grouped, teamLink, seriesForms, onToggle, limit, onMore } = opts;
+  if (!games.length && !teamLink) return emptyState(t("noUpcoming"));
 
   const today = belgianToday();
   const language = lang.get();
   return html`<div class="team-schedule">
     <div class="schedule-layout">
-      ${viewSwitcher(t("scheduleLayout"), grouped, [
+      ${teamLink ?? nothing}
+      ${games.length ? viewSwitcher(t("scheduleLayout"), grouped, [
         { value: false, label: t("compactList"), icon: icons.list() },
         { value: true, label: t("groupByDate"), icon: icons.calendar() },
-      ], onToggle)}
+      ], onToggle) : nothing}
     </div>
-    ${grouped
+    ${!games.length ? emptyState(t("noUpcoming")) : grouped
       ? gameList({ games, pool, focus: { teamId }, seriesForms, order: "asc", empty: t("noUpcoming"), limit, onMore })
       : html`<div class="team-games">
           <ul class="list" aria-label=${t("upcoming")}>

@@ -20,7 +20,7 @@
     { "src": "screenshots/desktop.jpg", "sizes": "1280x860", "type": "image/jpeg", "form_factor": "wide", "label": "Le classement d’une série" }
   ],
   "shortcuts": [
-    { "name": "Mon club", "url": "./" },
+    { "name": "Favoris", "url": "./" },
     { "name": "Compétitions", "url": "competitions" }
   ]
 }

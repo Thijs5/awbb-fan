@@ -5,7 +5,7 @@ test.use({ fav: CLUB });
 
 test("automatic follows the device and manual themes survive reload", async ({ page }, info) => {
   await page.emulateMedia({ colorScheme: "dark" });
-  await page.goto("/");
+  await page.goto(`/club/${CLUB}`);
 
   const trigger = settingsTrigger(page);
   const choices = page.locator(".topbar").getByRole("group", { name: "Thème", exact: true });

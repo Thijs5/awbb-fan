@@ -13,7 +13,10 @@
       try {
         savedTheme = localStorage.getItem("%BASE_URL%" === "/" ? "theme" : "awbb-fan:theme");
       } catch {}
-      const mode = savedTheme === "light" || savedTheme === "dark" ? savedTheme : "auto";
+      const urlTheme = new URLSearchParams(location.search).get("theme");
+      const mode = ["auto", "light", "dark"].includes(urlTheme)
+        ? urlTheme
+        : savedTheme === "light" || savedTheme === "dark" ? savedTheme : "auto";
       const theme = mode === "auto" ? (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light") : mode;
       root.dataset.themeMode = mode;
       root.dataset.theme = theme;

@@ -18,6 +18,7 @@ async function waitForWorker(page: Page) {
 
 test("reopens favourite games and a visited standings page offline", async ({ context, page }, info) => {
   await page.goto("/");
+  await page.getByTestId("favourite-club").click();
   await expect(clubHeading(page)).toBeVisible();
   await waitForWorker(page);
   await page.getByRole("tab", { name: /Résultats/ }).click();
@@ -30,7 +31,9 @@ test("reopens favourite games and a visited standings page offline", async ({ co
   const standing = await favouriteRow.innerText();
   await context.setOffline(true);
 
-  await page.goto("/?view=results");
+  await page.goto("/");
+  await page.getByTestId("favourite-club").click();
+  await page.getByRole("tab", { name: /Résultats/ }).click();
   await expect(clubHeading(page)).toBeVisible();
   await expect(score).toHaveText(onlineScore);
   await expect(offlineNote(page)).toBeVisible();
@@ -51,7 +54,7 @@ test("reopens favourite games and a visited standings page offline", async ({ co
 });
 
 test("shows the cached response before a slower refresh finishes", async ({ page }, info) => {
-  await page.goto("/");
+  await page.goto(`/club/${CLUB}`);
   await expect(clubHeading(page)).toBeVisible();
   await waitForWorker(page);
 
@@ -89,7 +92,7 @@ test("Chromium recognises the app as installable", async ({ context, page, reque
   const manifest = await (await request.get("/manifest.webmanifest")).json();
   expect(manifest).toMatchObject({
     id: "/", lang: "fr", scope: "./", start_url: "./", display: "standalone",
-    shortcuts: [{ name: "Mon club", url: "./" }, { name: "Compétitions", url: "competitions" }],
+    shortcuts: [{ name: "Favoris", url: "./" }, { name: "Compétitions", url: "competitions" }],
   });
   expect(manifest.icons).toContainEqual(expect.objectContaining({ purpose: "maskable", sizes: "512x512" }));
   for (const asset of [...manifest.icons, ...manifest.screenshots]) {
@@ -101,7 +104,7 @@ test("Chromium recognises the app as installable", async ({ context, page, reque
 });
 
 test("offers the native install action on phones and remembers dismissal", async ({ page }, info) => {
-  await page.goto("/");
+  await page.goto(`/club/${CLUB}`);
   await expect(clubHeading(page)).toBeVisible();
 
   const nativePrompt = () => page.evaluate(() => {
@@ -153,7 +156,7 @@ for (const connection of [{ saveData: true, effectiveType: "4g" }, { saveData: f
       window.requestIdleCallback = (callback) => window.setTimeout(() => callback({ didTimeout: true, timeRemaining: () => 0 }), 0);
     }, connection);
     await page.goto("/");
-    await expect(clubHeading(page)).toBeVisible();
+    await expect(page.getByTestId("favourite-club")).toBeVisible();
     await waitForWorker(page);
     expect(await shellCacheNames(page)).toHaveLength(1);
     expect(await page.evaluate(() => sessionStorage.getItem("precacheLogos"))).toBeNull();
@@ -194,7 +197,7 @@ test("a new deployment replaces the shell and preserves saved data", async ({ co
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   try {
-    await page.goto(origin);
+    await page.goto(`${origin}/club/${CLUB}`);
     await waitForWorker(page);
     await expect(clubHeading(page)).toBeVisible();
     expect(await shellCacheNames(page)).toEqual([`awbb-fan:/shell-${version}`]);

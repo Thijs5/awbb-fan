@@ -6,23 +6,26 @@ const teamLabel = "P3D CRBB The Runners B";
 test.describe("several favourite clubs", () => {
   test.use({ fav: [CLUB, AUDERGHEM] });
 
-  test("home switches between favourite clubs", async ({ page }, info) => {
+  test("favourite clubs link to public club pages", async ({ page }, info) => {
     await page.goto("/");
-    const switcher = page.getByTestId("fav-switch");
-    await expect(switcher.getByRole("link", { name: "CRBB The Runners" })).toHaveAttribute("aria-current", "page");
-    await expect(switcher.getByRole("link", { name: "RBC Auderghem" })).toBeInViewport({ ratio: 1 });
-    await expect(switcher.getByRole("link", { name: "Ajouter un club" })).toBeInViewport({ ratio: 1 });
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("CRBB The Runners");
-    await shot(page, info, "50-favourites-switcher", { fullPage: false });
+    const favourites = page.getByRole("region", { name: "Clubs" });
+    const first = favourites.getByRole("link", { name: /CRBB The Runners/ });
+    const second = favourites.getByRole("link", { name: /RBC Auderghem/ });
+    await expect(first).toHaveAttribute("href", `/club/${CLUB}`);
+    await expect(second).toHaveAttribute("href", `/club/${AUDERGHEM}`);
+    await expect(page.getByRole("link", { name: "Ajouter des favoris" })).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Favoris");
+    await shot(page, info, "50-favourite-shortcuts", { fullPage: false });
     if (isDesktop(info)) {
-      await switcher.getByRole("link", { name: "RBC Auderghem" }).hover();
-      await shot(page, info, "50b-hover-switcher", { fullPage: false });
+      await second.hover();
+      await shot(page, info, "50b-hover-favourite-shortcut", { fullPage: false });
     }
 
-    await switcher.getByRole("link", { name: "RBC Auderghem" }).click();
-    await expect(page).toHaveURL(new RegExp(`\\?club=${AUDERGHEM}$`));
+    await second.click();
+    await expect(page).toHaveURL(`/club/${AUDERGHEM}`);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("RBC Auderghem");
-    await expect(switcher.getByRole("link", { name: "RBC Auderghem" })).toHaveAttribute("aria-current", "page");
+    await page.goBack();
+    await expect(first).toBeVisible();
   });
 
   test("standings highlight every favourite club", async ({ page }) => {
@@ -30,13 +33,22 @@ test.describe("several favourite clubs", () => {
     await expect(page.locator("tr.is-ours")).toHaveCount(2);
   });
 
+  test("shortcuts open even when the directory is unavailable", async ({ page }) => {
+    await page.route("**/api/clubs", (route) => route.fulfill({ status: 503 }));
+    await page.goto("/");
+    const saved = page.getByRole("link", { name: `Club #${AUDERGHEM}` });
+    await expect(saved).toHaveAttribute("href", `/club/${AUDERGHEM}`);
+    await saved.click();
+    await expect(page.getByRole("heading", { name: "RBC Auderghem", exact: true })).toBeVisible();
+  });
+
   test("a club can be removed from the favourites", async ({ page }) => {
     await page.goto(`/club/${AUDERGHEM}`);
-    await page.getByTestId("remove-favourite").click();
-    await expect(page.getByTestId("set-favourite")).toBeVisible();
+    await page.getByTestId("favourite-toggle").click();
+    await expect(page.getByTestId("favourite-toggle")).toHaveAttribute("aria-pressed", "false");
     await page.goto("/");
-    await expect(page.getByTestId("fav-switch")).toHaveCount(0); // one favourite left: no switcher
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("CRBB The Runners");
+    await expect(page.getByTestId("favourite-club")).toHaveCount(1);
+    await expect(page.getByTestId("favourite-club")).toContainText("CRBB The Runners");
   });
 });
 
@@ -46,83 +58,143 @@ test.describe("favourites storage", () => {
       if (!localStorage.getItem("favouriteClubs")) localStorage.setItem("favouriteClub", String(id));
     }, CLUB);
     await page.goto("/");
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("CRBB The Runners");
+    await expect(page.getByTestId("favourite-club")).toContainText("CRBB The Runners");
     expect(await page.evaluate(() => localStorage.getItem("favouriteClubs"))).toBe(`[${CLUB}]`);
   });
 
-  test("adding a second club keeps the first", async ({ page }) => {
-    await page.goto(`/club/${CLUB}`);
-    await page.getByTestId("set-favourite").click();
+  test("the add favourites action guides users to save a club and one of its teams", async ({ page }, info) => {
     await page.goto(`/club/${AUDERGHEM}`);
-    await page.getByTestId("set-favourite").click();
+    await page.getByTestId("favourite-toggle").click();
     await page.goto("/");
-    await expect(page.getByTestId("fav-switch").getByRole("link")).toHaveCount(3); // 2 clubs + "add"
+
+    const add = page.getByRole("link", { name: "Ajouter des favoris" });
+    await expect(add).toBeInViewport({ ratio: 1 });
+    if (isDesktop(info)) await add.hover();
+    await shot(page, info, "59-add-favourites-action", { fullPage: false });
+    await add.click();
+    await expect(page).toHaveURL("/clubs?add=favourites");
+    const heading = page.getByRole("heading", { name: "Ajouter des favoris" });
+    await expect(heading).toBeVisible();
+    await expect(page.getByText(/étoile.*onglet Équipes/)).toBeVisible();
+
+    const search = page.getByRole("searchbox");
+    await expect(search).toBeFocused();
+    await shot(page, info, "59c-add-favourites-search-focus", { fullPage: false });
+    await page.keyboard.type("runners");
+    await expect(search).toBeFocused();
+    await page.reload();
+    await expect(search).toHaveValue("runners");
+    await expect(search).toBeFocused();
+    await expect(heading).toBeVisible();
+    const runners = page.getByTestId("club-list").getByRole("link", { name: /CRBB The Runners/ });
+    if (isDesktop(info)) await runners.hover();
+    await shot(page, info, "59b-add-favourites-directory", { fullPage: false });
+    await runners.click();
+    await expect(page).toHaveURL(`/club/${CLUB}`);
+    await page.getByTestId("favourite-toggle").click();
+    await page.getByRole("tab", { name: /Équipes/ }).click();
+    await page.locator(`[data-testid="team-row"][href="/team/${TEAM}"]`).click();
+    await page.getByTestId("favourite-toggle").click();
+    await page.getByRole("link", { name: "Favoris", exact: true }).filter({ visible: true }).click();
+    await expect(page.getByTestId("favourite-club")).toHaveCount(2);
+    await expect(page.getByTestId("favourite-team")).toHaveAttribute("href", `/team/${TEAM}`);
   });
 });
 
 test.describe("favourite teams", () => {
   test("save a team without its club, open it from Home and remove it after reload", async ({ page }, info) => {
     await page.goto(`/team/${TEAM}`);
-    const save = page.getByRole("button", { name: "Ajouter l’équipe aux favoris" });
-    await expect(save).toBeVisible();
+    const save = page.getByRole("button", { name: "Équipe favorite" });
+    await expect(save).toHaveAttribute("aria-pressed", "false");
+    await shot(page, info, "53-team-favourite-off", { fullPage: false });
     if (isDesktop(info)) {
       await save.hover();
       await shot(page, info, "53-hover-save-team", { fullPage: false });
     }
-    await save.click();
-    await expect(page.getByTestId("fav-badge")).toHaveText("Équipe suivie");
+    await save.press("Space");
+    await expect(save).toBeFocused();
+    await expect(save).toHaveAttribute("aria-pressed", "true");
+    await shot(page, info, "53b-team-favourite-on", { fullPage: false });
     const teamRequests: string[] = [];
     page.on("request", (request) => {
       const path = new URL(request.url()).pathname;
       if (path.startsWith("/api/teams/")) teamRequests.push(path);
     });
     await page.getByRole("link", { name: "Favoris", exact: true }).filter({ visible: true }).click();
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText(teamLabel);
-    await expect(page.getByRole("tab", { name: /À venir/ })).toHaveAttribute("aria-selected", "true");
-    await expect(page.getByRole("link", { name: "Trouver des clubs et des équipes" })).toHaveAttribute("href", "/clubs");
+    const shortcut = page.getByTestId("favourite-team");
+    await expect(shortcut.locator(".row-title")).toHaveText(teamLabel);
+    await expect(shortcut.locator(".row-sub")).toHaveText("Bruxelles (Forest) · Bxl-BW");
+    await expect(shortcut).toHaveAttribute("href", `/team/${TEAM}`);
+    const crest = shortcut.locator("img.logo");
+    await expect(crest).toHaveAttribute("src", `/logos/${CLUB}.webp`);
+    await expect(crest).toHaveJSProperty("naturalWidth", 96);
+    await expect(page.getByRole("link", { name: "Ajouter des favoris" })).toHaveAttribute("href", "/clubs?add=favourites");
     expect(teamRequests).toEqual([]);
     await shot(page, info, "54-team-only-favourite", { fullPage: false });
     await page.reload();
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText(teamLabel);
-    await page.getByTestId("remove-favourite").click();
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Choisissez vos clubs");
+    await shortcut.click();
+    await expect(page).toHaveURL(`/team/${TEAM}`);
+    await expect(page.getByRole("tab", { name: "Classement" })).toHaveAttribute("aria-selected", "true");
+    await page.getByTestId("favourite-toggle").click();
+    await page.goBack();
+    await expect(page.getByRole("heading", { name: "Pas encore de favoris" })).toBeVisible();
     expect(await page.evaluate(() => JSON.parse(localStorage.getItem("favouriteTeams")!))).toEqual([]);
   });
 
-  test("switch between a club and a team and load only the active view", async ({ page }, info) => {
+  test("a team shortcut stays usable when the club directory and crest are unavailable", async ({ page }, info) => {
+    await page.addInitScript((saved) => {
+      localStorage.setItem("favouriteTeams", JSON.stringify([saved]));
+    }, { seasonId: 75, teamId: TEAM, clubId: CLUB, label: teamLabel });
+    await page.route("**/api/clubs", (route) => route.fulfill({ status: 503 }));
+    await page.route(`**/logos/${CLUB}.webp`, (route) => route.fulfill({ status: 404 }));
+    await page.goto("/");
+    const shortcut = page.getByTestId("favourite-team");
+    await expect(shortcut.locator(".logo-initials")).toBeVisible();
+    await expect(shortcut).toHaveAccessibleName(teamLabel);
+    await expect(shortcut).toHaveAttribute("href", `/team/${TEAM}`);
+    if (isDesktop(info)) await shortcut.hover();
+    await shot(page, info, "58-favourite-team-initials", { fullPage: false });
+  });
+
+  test("mixed shortcuts fetch only the selected club or team", async ({ page }, info) => {
     await page.goto(`/club/${CLUB}`);
-    await page.getByTestId("set-favourite").click();
+    await page.getByTestId("favourite-toggle").click();
     await page.goto(`/team/${TEAM}`);
-    await page.getByTestId("set-favourite").click();
+    await page.getByTestId("favourite-toggle").click();
     const requests: string[] = [];
     page.on("request", (request) => requests.push(new URL(request.url()).pathname));
     await page.goto("/");
-    const switcher = page.getByTestId("fav-switch");
-    const club = switcher.getByRole("link", { name: "CRBB The Runners", exact: true });
-    const team = switcher.getByRole("link", { name: teamLabel, exact: true });
-    await expect(club).toHaveAttribute("aria-current", "page");
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("CRBB The Runners");
-    expect(requests.some((path) => path.startsWith("/api/teams/"))).toBe(false);
-    await expect(team).toBeInViewport({ ratio: 1 });
+    const club = page.getByTestId("favourite-club");
+    const team = page.getByTestId("favourite-team");
+    await expect(club).toHaveAttribute("href", `/club/${CLUB}`);
+    await expect(team).toHaveAttribute("href", `/team/${TEAM}`);
+    await expect(team.locator(".row-sub")).toHaveText("Bruxelles (Forest) · Bxl-BW");
+    expect(requests.filter((path) => path === "/api/clubs")).toHaveLength(1);
+    expect(requests.some((path) => /^\/api\/(teams|clubs)\//.test(path))).toBe(false);
+    await shot(page, info, "56-mixed-favourites", { fullPage: false });
     if (isDesktop(info)) {
       await team.hover();
       await shot(page, info, "55-hover-mixed-favourites", { fullPage: false });
     }
     await team.click();
-    await expect(page).toHaveURL(new RegExp(`favTeam=75-${TEAM}$`));
-    await expect(team).toHaveAttribute("aria-current", "page");
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText(teamLabel);
-    expect(requests.filter((path) => path.startsWith("/api/teams/"))).toEqual([`/api/teams/${TEAM}`]);
-    expect(requests.filter((path) => path === `/api/series/${SERIES}`)).toHaveLength(0);
-    await shot(page, info, "56-mixed-favourites", { fullPage: false });
-    await page.getByRole("tab", { name: "Classement" }).click();
+    await expect(page).toHaveURL(`/team/${TEAM}`);
     await expect(page.locator("tr.is-ours")).toContainText("CRBB The Runners B");
+    expect(requests.filter((path) => path.startsWith("/api/teams/"))).toEqual([`/api/teams/${TEAM}`]);
+    await page.goBack();
     await club.click();
+    await expect(page).toHaveURL(`/club/${CLUB}`);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("CRBB The Runners");
     expect(await page.evaluate(() => localStorage.getItem("favouriteClubs"))).toBe(`[${CLUB}]`);
+
+    await page.goto(`/?club=${CLUB}&view=teams`);
+    await expect(page).toHaveURL(`/club/${CLUB}?view=teams`);
+    await expect(page.getByRole("tab", { name: /Équipes/ })).toHaveAttribute("aria-selected", "true");
+    await page.goto(`/?favTeam=75-${TEAM}&view=results`);
+    await expect(page).toHaveURL(`/team/${TEAM}?view=results`);
+    await expect(page.getByRole("tab", { name: /Résultats/ })).toHaveAttribute("aria-selected", "true");
   });
 
-  test("a past-season favourite can be removed or used to find the club’s current teams", async ({ page }) => {
+  test("a past-season favourite can be removed or used to find the club’s current teams", async ({ page }, info) => {
     await page.addInitScript((saved) => {
       if (localStorage.getItem("favouriteTeams") === null) localStorage.setItem("favouriteTeams", JSON.stringify([saved]));
     }, { seasonId: 74, teamId: TEAM, clubId: CLUB, label: teamLabel });
@@ -131,14 +203,18 @@ test.describe("favourite teams", () => {
       const path = new URL(request.url()).pathname;
       if (path.startsWith("/api/teams/")) teamRequests.push(path);
     });
-    await page.goto(`/?favTeam=74-${TEAM}`);
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText(teamLabel);
+    await page.goto("/");
+    await expect(page.getByText(teamLabel, { exact: true })).toBeVisible();
+    await expect(page.getByTestId("favourite-team")).toHaveCount(0);
     await expect(page.getByText("Cette équipe a été suivie lors d’une saison précédente.")).toBeVisible();
-    await expect(page.getByRole("link", { name: "Voir les équipes du club" })).toHaveAttribute("href", `/club/${CLUB}?view=teams`);
+    const browse = page.getByRole("link", { name: "Voir les équipes du club" });
+    await expect(browse).toHaveAttribute("href", `/club/${CLUB}?view=teams`);
     await expect(page.getByRole("tab", { name: /À venir/ })).toHaveCount(0);
     expect(teamRequests).toEqual([]);
-    await page.getByTestId("remove-favourite").click();
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Choisissez vos clubs");
+    if (isDesktop(info)) await browse.hover();
+    await shot(page, info, "57-favourite-past-season", { fullPage: false });
+    await page.getByTestId("favourite-toggle").click();
+    await expect(page.getByRole("heading", { name: "Pas encore de favoris" })).toBeVisible();
   });
 
   test("a saved team can be removed when season metadata is unavailable", async ({ page }) => {
@@ -148,8 +224,8 @@ test.describe("favourite teams", () => {
     await page.route("**/api/meta", (route) => route.fulfill({ status: 503 }));
     await page.goto("/");
     await expect(page.getByRole("button", { name: "Réessayer" })).toBeVisible();
-    await page.getByTestId("remove-favourite").click();
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Choisissez vos clubs");
+    await page.getByTestId("favourite-toggle").click();
+    await expect(page.getByRole("heading", { name: "Pas encore de favoris" })).toBeVisible();
   });
 });
 

@@ -1,13 +1,22 @@
 import { CLUB, TEAM, chooseLanguage, expect, isDesktop, shot, test } from "./helpers";
 
 test.describe("first visit (no favourite)", () => {
-  test("shows the club picker and finds a club", async ({ page }, info) => {
+  test("guides a new visitor from the empty screen to their first favourite", async ({ page }, info) => {
     await page.goto("/");
-    await expect(page.getByRole("heading", { name: "Choisissez vos clubs" })).toBeVisible();
-    await expect(page.getByTestId("club-row").first()).toBeVisible();
-    await shot(page, info, "01-onboarding", { fullPage: false });
+    const empty = page.getByRole("region", { name: "Pas encore de favoris" });
+    const add = empty.getByRole("link", { name: "Ajouter mon premier favori" });
+    await expect(add).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole("searchbox")).toHaveCount(0);
+    if (isDesktop(info)) await add.hover();
+    await shot(page, info, "01-empty-favourites", { fullPage: false });
 
-    await page.getByRole("searchbox").fill("runners");
+    await add.click();
+    await expect(page).toHaveURL("/clubs?add=favourites");
+    const search = page.getByRole("searchbox");
+    await expect(search).toBeFocused();
+    await expect(page.getByTestId("club-row").first()).toBeVisible();
+
+    await search.fill("runners");
     await expect(page.getByTestId("club-row")).toHaveCount(1);
     await shot(page, info, "02-onboarding-search", { fullPage: false });
 
@@ -19,6 +28,10 @@ test.describe("first visit (no favourite)", () => {
     await page.getByTestId("club-row").first().click();
     await expect(page).toHaveURL(new RegExp(`/club/${CLUB}$`));
     await expect(page.getByRole("heading", { name: "CRBB The Runners" })).toBeVisible();
+    await page.getByTestId("favourite-toggle").click();
+    await page.getByRole("link", { name: "Favoris", exact: true }).filter({ visible: true }).click();
+    await expect(page.getByTestId("favourite-club")).toHaveAttribute("href", `/club/${CLUB}`);
+    await expect(empty).toHaveCount(0);
   });
 
   test("filters clubs by the league they play in", async ({ page }, info) => {
@@ -36,13 +49,19 @@ test.describe("first visit (no favourite)", () => {
 });
 
 test.describe("club page", () => {
-  test("make favourite, then home shows the club", async ({ page }, info) => {
+  test("save a shortcut to the public club page", async ({ page }, info) => {
     await page.goto(`/club/${CLUB}`);
-    await page.getByTestId("set-favourite").click();
-    await expect(page.getByTestId("fav-badge")).toBeVisible();
+    const toggle = page.getByRole("button", { name: "Club favori" });
+    await expect(toggle).toHaveAttribute("aria-pressed", "false");
+    if (isDesktop(info)) await toggle.hover();
+    await shot(page, info, "10a-club-favourite-off", { fullPage: false });
+    await toggle.click();
+    await expect(toggle).toBeFocused();
+    await expect(toggle).toHaveAttribute("aria-pressed", "true");
+    await shot(page, info, "10b-club-favourite-on", { fullPage: false });
     await page.getByRole("link", { name: "Favoris", exact: true }).filter({ visible: true }).first().click();
     await expect(page).toHaveURL(/\/$/);
-    await expect(page.getByRole("heading", { name: "CRBB The Runners" })).toBeVisible();
+    await expect(page.getByTestId("favourite-club")).toHaveAttribute("href", `/club/${CLUB}`);
     await shot(page, info, "10-home-favourite", { fullPage: false });
   });
 });
@@ -51,7 +70,7 @@ test.describe("favourite club", () => {
   test.use({ fav: CLUB });
 
   test("upcoming games, full page", async ({ page }, info) => {
-    await page.goto("/");
+    await page.goto(`/club/${CLUB}`);
     await expect(page.getByRole("tab", { name: /À venir/ })).toHaveAttribute("aria-selected", "true");
     await expect(page.getByTestId("game").first()).toBeVisible();
     await shot(page, info, "11-club-upcoming");
@@ -62,7 +81,7 @@ test.describe("favourite club", () => {
   });
 
   test("results with scores", async ({ page }, info) => {
-    await page.goto("/");
+    await page.goto(`/club/${CLUB}`);
     await page.getByRole("tab", { name: /Résultats/ }).click();
     const first = page.getByTestId("game").first();
     await expect(first.locator(".score").first()).toHaveText(/\d+/);
@@ -72,11 +91,13 @@ test.describe("favourite club", () => {
   });
 
   test("team filter narrows the games and the calendar feed", async ({ page }, info) => {
-    await page.goto("/");
+    await page.goto(`/club/${CLUB}`);
     await expect(page.getByTestId("game").first()).toBeVisible();
     const all = await page.getByTestId("game").count();
     await page.getByRole("button", { name: "P3D B", exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`team=${TEAM}`));
+    const teamPage = page.getByRole("link", { name: "Fiche de P3D B" });
+    await expect(teamPage).toHaveAttribute("href", `/team/${TEAM}`);
     await expect.poll(() => page.getByTestId("game").count()).toBeLessThan(all);
     await expect(page.getByTestId("calendar-default")).toHaveAttribute("href", new RegExp(`^webcal://.+/ics/team/${TEAM}\\.ics\\?lang=fr$`));
     const list = page.getByRole("list", { name: "À venir" });
@@ -104,6 +125,8 @@ test.describe("favourite club", () => {
       await page.setViewportSize({ width: 390, height: 844 });
     }
     if (isDesktop(info)) {
+      await teamPage.hover();
+      await shot(page, info, "13h-hover-filtered-team-link", { fullPage: false });
       await first.locator(".game-link").hover({ position: { x: 16, y: 16 } });
       await shot(page, info, "13d-hover-compact-game", { fullPage: false });
       await page.getByRole("button", { name: "P2D A", exact: true }).hover();
@@ -142,8 +165,29 @@ test.describe("favourite club", () => {
     await expect(page).toHaveURL(/\/match\/6291\/470426$/);
   });
 
+  test("a filtered schedule links to the team’s separate favourite control", async ({ page }) => {
+    const club = `/club/${CLUB}?team=${TEAM}&view=results`;
+    await page.goto(club);
+    const saveClub = page.getByRole("button", { name: "Club favori" });
+    await expect(saveClub).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator(".club-head p")).toContainText(/^Club ·/);
+    await page.getByRole("link", { name: "Fiche de P3D B" }).click();
+    await expect(page).toHaveURL(`/team/${TEAM}`);
+    const saveTeam = page.getByRole("button", { name: "Équipe favorite" });
+    await expect(saveTeam).toHaveAttribute("aria-pressed", "false");
+    await expect(page.locator(".club-head p")).toContainText(/^Équipe ·/);
+    await saveTeam.click();
+    await expect(saveTeam).toHaveAttribute("aria-pressed", "true");
+    await page.goBack();
+    await expect(page).toHaveURL(club);
+    await expect(saveClub).toHaveAttribute("aria-pressed", "true");
+    await page.getByRole("link", { name: "Favoris", exact: true }).filter({ visible: true }).click();
+    await expect(page.getByTestId("favourite-club")).toHaveCount(1);
+    await expect(page.getByTestId("favourite-team")).toHaveCount(1);
+  });
+
   test("several teams can be selected at once", async ({ page }, info) => {
-    await page.goto("/");
+    await page.goto(`/club/${CLUB}`);
     const upcoming = async () => Number(await page.getByRole("tab", { name: /À venir/ }).locator(".count").textContent());
     const chip = (name: string) => page.getByRole("button", { name, exact: true });
 
@@ -191,7 +235,7 @@ test.describe("favourite club", () => {
 
   test("calendar card", async ({ page, context }, info) => {
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-    await page.goto("/");
+    await page.goto(`/club/${CLUB}`);
     const card = page.locator(".calendar-card");
     const screenshotStyle = { style: ".tabbar{visibility:hidden!important}" };
     await card.scrollIntoViewIfNeeded();
@@ -234,7 +278,7 @@ test.describe("favourite club", () => {
   });
 
   test("dutch", async ({ page }, info) => {
-    await page.goto("/");
+    await page.goto(`/club/${CLUB}`);
     await chooseLanguage(page, "NL");
     await expect(page.getByRole("tab", { name: /Komend/ })).toBeVisible();
     await expect(page.locator("html")).toHaveAttribute("lang", "nl");
@@ -245,7 +289,7 @@ test.describe("favourite club", () => {
 
   test("dark mode", async ({ page }, info) => {
     await page.emulateMedia({ colorScheme: "dark" });
-    await page.goto("/");
+    await page.goto(`/club/${CLUB}`);
     await page.getByRole("tab", { name: /Résultats/ }).click();
     await expect(page.getByTestId("game").first()).toBeVisible();
     await shot(page, info, "16-club-dark", { fullPage: false });

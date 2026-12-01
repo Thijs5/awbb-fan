@@ -29,6 +29,8 @@ fill for content highlights.
 Use the shared view switcher for compact, mutually exclusive choices within a
 view. Use icons with accessible names for familiar layout choices. Use visible
 labels for choices such as Highs and Lows. The component gallery shows both forms.
+Use a single star toggle with a stable accessible name and pressed state for
+club and team favourites. Identify the entity in the header next to the star.
 
 When switching between related views, keep the switcher and the start of the
 content in the same position. Alternate tables share header height, typography
@@ -60,5 +62,5 @@ fails this review.
 | Match cards, results, and standings | `src/templates.ts`, `src/team-games.ts` |
 | Calendar subscriptions and copy feedback | `src/elements/calendar-feed.ts` |
 | Language and appearance settings | `src/elements/settings-picker.ts` |
-| Match scoreboard and favourite-club switcher | `src/elements/match-page.ts`, `src/elements/home-page.ts` |
+| Match scoreboard and favourite shortcuts | `src/elements/match-page.ts`, `src/elements/home-page.ts` |
 | Interactive examples | `src/elements/components-page.ts` |
