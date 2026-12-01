@@ -7,8 +7,8 @@ import { live } from "lit/directives/live.js";
 import type { Club, FormByTeam, Game, Side, Standing } from "../shared/types";
 import type { Loadable } from "./data";
 import { parseColours } from "../shared/colors";
-import { isFlagged, previousMeeting } from "../shared/games";
-import { belgianToday, dayHeading, scoringMargin, shortDate } from "./format";
+import { isFlagged, isWinningSide } from "../shared/games";
+import { belgianToday, compactDate, dayHeading, scoringMargin } from "./format";
 import { LOCALES, type Key } from "./i18n";
 import { kitColourLabel } from "./kit-colours";
 import { getParam, setParam } from "./router";
@@ -48,6 +48,7 @@ export const icons = {
   moon: () => svgIcon(svg`<path d="M20.5 15.3A9 9 0 0 1 8.7 3.5a9 9 0 1 0 11.8 11.8z" />`, 18),
   contrast: () => svgIcon(svg`<circle cx="12" cy="12" r="8" /><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor" stroke="none" />`, 18),
   check: () => svgIcon(svg`<path d="m5 12 4 4L19 6" />`, 16),
+  copy: () => svgIcon(svg`<rect x="8" y="8" width="12" height="12" rx="2" /><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" />`, 16),
   list: () => svgIcon(svg`<path d="M8 6h12M8 12h12M8 18h12M4 6h.1M4 12h.1M4 18h.1" />`, 20),
   stats: () => svgIcon(svg`<path d="M4 20h16M7 16v-5m5 5V5m5 11V8" />`, 20),
   calendar: () => svgIcon(svg`<rect x="3.5" y="5" width="17" height="15.5" rx="2.5" /><path d="M3.5 10h17M8 3v4M16 3v4" />`),
@@ -107,11 +108,11 @@ export function clubRowLink(club: Club, testId: string, trailing?: TemplateResul
   });
 }
 
-export function favouriteToggle(active: boolean, toggle: () => void, kind: "club" | "team" = "club") {
-  return html`<button type="button" class="button favourite-toggle" aria-pressed=${active}
-    aria-label=${t(kind === "team" ? "favouriteTeam" : "favouriteClub")}
+export function favouriteToggle(active: boolean, toggle: () => void, kind: "club" | "team" = "club", chipLabel?: string) {
+  return html`<button type="button" class=${chipLabel === undefined ? "button favourite-toggle" : "chip-favourite"} aria-pressed=${active}
+    aria-label=${chipLabel === undefined ? t(kind === "team" ? "favouriteTeam" : "favouriteClub") : t("favouriteNamedTeam", { team: chipLabel })}
     title=${t(active ? "removeFavourite" : kind === "team" ? "saveTeam" : "setFavourite")}
-    @click=${toggle} data-testid="favourite-toggle">${icons.star(active)}</button>`;
+    @click=${toggle} data-testid=${chipLabel === undefined ? "favourite-toggle" : "team-filter-favourite"}>${icons.star(active)}</button>`;
 }
 
 // ---------- loading / error ----------
@@ -223,11 +224,14 @@ export function viewSwitcher<T>(
 }
 
 /** Toggle chips: any number can be on; the "all" chip clears the selection. */
-export function multiChips<T>(label: string, allLabel: string, selected: T[], options: Option<T>[], onChange: (v: T[]) => void) {
+export function multiChips<T>(label: string, allLabel: string, selected: T[], options: (Option<T> & { action?: TemplateResult })[], onChange: (v: T[]) => void) {
   const toggle = (v: T) => onChange(selected.includes(v) ? selected.filter((x) => x !== v) : [...selected, v]);
   return html`<div class="chips" role="group" aria-label=${label}>
     ${filterChip(allLabel, selected.length === 0, () => onChange([]))}
-    ${options.map((o) => filterChip(o.label, selected.includes(o.value), () => toggle(o.value)))}
+    ${options.map((o) => {
+      const filter = filterChip(o.label, selected.includes(o.value), () => toggle(o.value));
+      return o.action ? html`<span class="chip-with-action">${filter}${o.action}</span>` : filter;
+    })}
   </div>`;
 }
 
@@ -277,7 +281,7 @@ const isFocus = (side: Side, f: Focus) =>
   f.teamId ? side.teamId === f.teamId : side.clubId !== null && !!f.clubIds?.includes(side.clubId);
 
 export function matchLink(game: Game, label = `${game.home.team} – ${game.away.team} · ${dayHeading(game.date, lang.get(), { today: t("today"), tomorrow: t("tomorrow") })}`) {
-  return html`<a class="game-link" href=${appPath(`/match/${game.seriesId}/${game.id}`)} aria-label=${label}></a>`;
+  return html`<a class="game-link" href=${appPath(`/match/${game.seriesId}/${game.id}`)} aria-label=${label}>${icons.chevron()}</a>`;
 }
 
 export function gameStatusTag(game: Game) {
@@ -286,14 +290,24 @@ export function gameStatusTag(game: Game) {
     : nothing;
 }
 
+export function fixtureWhen(game: Game, today = belgianToday()) {
+  const language = lang.get();
+  const date = dayHeading(game.date, language, { today: t("today"), tomorrow: t("tomorrow") }, today);
+  const time = game.time && !isFlagged(game) ? game.time.padStart(5, "0") : null;
+  return html`<div class="team-fixture-when">
+    <time class="team-game-date" datetime=${game.date} aria-label=${date} title=${date}>${compactDate(game.date, language)}</time>
+    ${time ? html`<time class="team-fixture-time" datetime=${game.date + "T" + time}>${time}</time>` : nothing}
+  </div>`;
+}
+
 export function scoreOutcome(score: number | null, opposingScore: number | null) {
   if (score === null || opposingScore === null) return nothing;
   const outcome = score === opposingScore ? "draw" : score > opposingScore ? "won" : "lost";
   return html`<span class="score-outcome outcome-${outcome}">${t(outcome)}</span>`;
 }
 
-function teamLine(side: Side, other: Side, played: boolean, ours: boolean, showOutcomes: boolean, form?: Standing["form"]) {
-  const won = played && side.score !== null && other.score !== null && side.score > other.score;
+function teamLine(side: Side, other: Side, played: boolean, ours: boolean, form?: Standing["form"]) {
+  const won = played && isWinningSide(side, other);
   return html`<div class=${"team-line" + (won ? " is-winner" : "") + (ours ? " is-ours" : "") + (form?.length ? " has-form" : "")}>
     ${logo(side.clubId, side.logo, side.club || side.team, 22)}
     <span class="team-name"
@@ -301,9 +315,8 @@ function teamLine(side: Side, other: Side, played: boolean, ours: boolean, showO
         ? html`<span class="tag tag-quiet">${t("forfeit")}</span>`
         : nothing}</span
     >
-    ${showOutcomes && played && !side.forfeit && !other.forfeit ? scoreOutcome(side.score, other.score) : nothing}
     ${played ? html`<span class="score">${side.score ?? "–"}</span>` : nothing}
-    ${fixtureForm(form)}
+    ${fixtureForm(form, side.team)}
   </div>`;
 }
 
@@ -316,29 +329,15 @@ export function resultBadge(game: Game, focus: Focus) {
   return html`<span class=${"result " + (won ? "result-win" : "result-loss")} title=${won ? t("won") : t("lost")}>${won ? t("resultWin") : t("resultLoss")}</span>`;
 }
 
-export function previousScore(prev: Game | null, firstTeamId: number) {
-  if (!prev) return nothing;
-  const { home, away } = prev;
-  if (home.score === null || away.score === null) return nothing;
-  const [winner, loser] = home.score >= away.score ? [home, away] : [away, home];
-  const outcome = home.score === away.score ? t("draw") : t("previousWinner", { team: winner.team });
-  const first = home.teamId === firstTeamId ? home : away;
-  const second = first === home ? away : home;
-  const label = `${t("previous")} ${shortDate(prev.date, lang.get())} · ${outcome} ${winner.score}–${loser.score}`;
-  return html`<span class="game-prev" data-testid="previous-meeting" role="img" aria-label=${label} title=${label}>
-    <span>${t("previousShort")}</span><strong>${first.score}–${second.score}</strong>
-  </span>`;
-}
-
 export function gameCard(
   game: Game,
-  opts: { focus?: Focus; showSeries?: boolean; timeColumn?: boolean; showOutcomes?: boolean; prev?: Game | null;
-    formByTeam?: FormByTeam; opponentsOnly?: boolean } = {},
+  opts: { focus?: Focus; showSeries?: boolean; timeColumn?: boolean; dateInCard?: boolean;
+    formByTeam?: FormByTeam } = {},
 ) {
-  const { focus = {}, showSeries = true, timeColumn = true, showOutcomes = false, prev = null, formByTeam, opponentsOnly = false } = opts;
+  const { focus = {}, showSeries = true, timeColumn = true, dateInCard = false, formByTeam } = opts;
   const played = game.status === "played";
   const flagged = isFlagged(game);
-  const showLead = timeColumn && !(played && showOutcomes);
+  const showLead = dateInCard || timeColumn;
   const lead = flagged
     ? gameStatusTag(game)
     : played
@@ -346,15 +345,16 @@ export function gameCard(
       : (game.time ?? "–");
   const line = (side: Side, other: Side) => {
     const ours = isFocus(side, focus);
-    const form = played || (opponentsOnly && ours) ? undefined : formByTeam?.[side.teamId];
-    return teamLine(side, other, played, ours, showOutcomes, form);
+    const form = played ? undefined : formByTeam?.[side.teamId];
+    return teamLine(side, other, played, ours, form);
   };
-  return html`<article class=${"game" + (flagged ? " is-flagged" : "") + (showLead ? "" : " no-lead") + (showOutcomes ? " game-outcomes" : "")} data-testid="game">
+  return html`<article class=${"game" + (flagged ? " is-flagged" : "") + (showLead ? "" : " no-lead")} data-testid="game">
     ${matchLink(game)}
-    ${showLead ? html`<div class="game-time">${lead}${played ? nothing : previousScore(prev, game.home.teamId)}</div>` : nothing}
+    ${dateInCard ? fixtureWhen(game) : showLead ? html`<div class="game-time">${lead}</div>` : nothing}
     <div class="game-teams">
       ${line(game.home, game.away)}
       ${line(game.away, game.home)}
+      ${dateInCard && flagged ? html`<div class="game-meta">${gameStatusTag(game)}</div>` : nothing}
       ${showSeries ? html`<div class="game-meta"><a class="game-series" href=${appPath(`/series/${game.seriesId}`)}>${game.seriesShort}</a></div>` : nothing}
     </div>
   </article>`;
@@ -369,34 +369,32 @@ export function gameList(opts: {
   showSeries?: boolean;
   /** Results lists without a club context have nothing to show in the left column. */
   timeColumn?: boolean;
-  showOutcomes?: boolean;
-  /** Games to look for previous meetings in (defaults to `games`). */
-  pool?: Game[];
+  dateInCard?: boolean;
   standings?: Standing[];
   seriesForms?: ReadonlyMap<number, FormByTeam>;
   limit: number;
   onMore: () => void;
 }) {
-  const { games, focus, order, empty, showSeries = true, timeColumn = true, showOutcomes = false, pool = games, standings, seriesForms, limit, onMore } = opts;
+  const { games, focus, order, empty, showSeries = true, timeColumn = true, dateInCard = false, standings, seriesForms, limit, onMore } = opts;
   if (!games.length) return emptyState(empty);
   const today = belgianToday();
   const sorted = order === "asc" ? games : [...games].reverse();
+  const visible = sorted.slice(0, limit);
   const formByTeam = standings && Object.fromEntries(standings.map((row) => [row.teamId, row.form]));
+  const cards = (list: Game[]) => html`<div class="day-games">${list.map((g) =>
+    gameCard(g, { focus, showSeries, timeColumn, dateInCard,
+      formByTeam: seriesForms?.get(g.seriesId) ?? formByTeam }))}</div>`;
   const days: [string, Game[]][] = [];
-  for (const g of sorted.slice(0, limit)) {
+  for (const g of dateInCard ? [] : visible) {
     const last = days[days.length - 1];
     if (last && last[0] === g.date) last[1].push(g);
     else days.push([g.date, [g]]);
   }
   return html`<div class="game-list">
-    ${days.map(
+    ${dateInCard ? cards(visible) : days.map(
       ([date, list]) => html`<section class="day">
         <h3 class="day-heading">${dayHeading(date, lang.get(), { today: t("today"), tomorrow: t("tomorrow") }, today)}</h3>
-        <div class="day-games">
-          ${list.map((g) => gameCard(g, { focus, showSeries, timeColumn, showOutcomes,
-            formByTeam: seriesForms?.get(g.seriesId) ?? formByTeam, opponentsOnly: !!seriesForms,
-            prev: g.status === "played" || !timeColumn ? null : previousMeeting(g, pool) }))}
-        </div>
+        ${cards(list)}
       </section>`,
     )}
     ${sorted.length > limit ? showMoreButton(onMore) : nothing}
@@ -409,27 +407,44 @@ export function gameList(opts: {
 export function kit(text: string | null) {
   if (!text) return nothing;
   const colours = parseColours(text);
-  return html`<span class="kit"
-    >${colours.map((c) => html`<span class="swatch swatch-${c}" aria-hidden="true"></span>`)}<span>${kitColourLabel(text, lang.get(), colours)}</span></span
-  >`;
+  const swatches = colours.map((c) => html`<span class="swatch swatch-${c}" aria-hidden="true"></span>`);
+  const label = kitColourLabel(text, lang.get(), colours);
+  return html`<span class="kit">${swatches}<span>${label}</span></span>`;
+}
+
+export function kitSwatches(jersey: string | null, shorts: string | null) {
+  const garments = [jersey, shorts].filter((text): text is string => !!text);
+  if (!garments.length) return nothing;
+  const palette = garments.map((text) => {
+    const colours = parseColours(text);
+    return { colours, label: kitColourLabel(text, lang.get(), colours) };
+  });
+  const labels = [...new Set(palette.map(({ label }) => label))].join(" / ");
+  const description = `${t("kitColours")} · ${labels}`;
+  return html`<span class="kit kit-swatches" role="img" aria-label=${description} title=${description}>
+    ${palette.map(({ colours }) => colours.length
+      ? html`<span class="kit-orb" aria-hidden="true">${colours.map((colour) => html`<span class="swatch swatch-${colour}"></span>`)}</span>`
+      : html`<span aria-hidden="true">–</span>`)}
+  </span>`;
 }
 
 // ---------- standings ----------
 
-export function formBadges(form: Standing["form"]) {
+export function formBadges(form: Standing["form"], teamName?: string) {
   const outcomes = { W: "won", L: "lost", D: "draw" } as const;
   const initials = { W: "resultWin", L: "resultLoss", D: "resultDraw" } as const;
   const recent = form.slice(-5);
-  return html`<span class="form" role="img" aria-label=${`${t("formRecent")} · ${recent.map((result) => t(outcomes[result])).join(", ")}`}>
+  const label = [t("formRecent"), teamName, recent.map((result) => t(outcomes[result])).join(", ")].filter(Boolean).join(" · ");
+  return html`<span class="form" role="img" aria-label=${label}>
     ${recent.map((result) => html`<span class="form-mark form-${result}" aria-hidden="true">${t(initials[result])}</span>`)}
   </span>`;
 }
 
-export function fixtureForm(form?: Standing["form"]) {
+export function fixtureForm(form?: Standing["form"], teamName?: string) {
   if (!form?.length) return nothing;
   return html`<span class="game-form">
-    <span class="game-form-wide">${formBadges(form)}</span>
-    <span class="game-form-narrow">${formBadges(form.slice(-3))}</span>
+    <span class="game-form-wide">${formBadges(form, teamName)}</span>
+    <span class="game-form-narrow">${formBadges(form.slice(-3), teamName)}</span>
   </span>`;
 }
 
@@ -625,6 +640,23 @@ export function matchupStats(match: Game, games: Game[]) {
   const stats = teams.map((team) => scoring.get(team.teamId));
   if (stats.every((row) => !row)) return nothing;
 
+  const comparisonRow = (label: Key, metric: "margin" | "scored" | "allowed", direction: 1 | -1 = 1) => {
+    const values = stats.map((row) => row?.[metric]);
+    const formatted = values.map((value) => {
+      if (value === undefined) return "–";
+      return metric === "margin" ? scoringMargin(value, number) : number.format(value);
+    });
+    const [home, away] = values;
+    let better = -1;
+    if (home !== undefined && away !== undefined && formatted[0] !== formatted[1]) {
+      better = (home - away) * direction > 0 ? 0 : 1;
+    }
+
+    return html`<tr><th scope="row">${t(label)}</th>
+      ${formatted.map((value, i) => html`<td>${i === better ? html`<strong>${value}</strong>` : value}</td>`)}
+    </tr>`;
+  };
+
   return html`<section class="group" aria-labelledby="match-stats-heading">
     <h2 class="group-title" id="match-stats-heading">${t("matchStats")}</h2>
     <p class="opponent-scope muted small" id="match-stats-scope">${t("matchStatsScope")}</p>
@@ -635,9 +667,9 @@ export function matchupStats(match: Game, games: Game[]) {
           ${teams.map((team) => html`<th scope="col">${team.team}</th>`)}
         </tr></thead>
         <tbody>
-          <tr class="stats-margin"><th scope="row">${t("avgMargin")}</th>${stats.map((row) => html`<td>${row ? scoringMargin(row.margin, number) : "–"}</td>`)}</tr>
-          <tr><th scope="row">${t("scoredPerGame")}</th>${stats.map((row) => html`<td>${row ? number.format(row.scored) : "–"}</td>`)}</tr>
-          <tr><th scope="row">${t("allowedPerGame")}</th>${stats.map((row) => html`<td>${row ? number.format(row.allowed) : "–"}</td>`)}</tr>
+          ${comparisonRow("avgMargin", "margin")}
+          ${comparisonRow("scoredPerGame", "scored")}
+          ${comparisonRow("allowedPerGame", "allowed", -1)}
           <tr><th scope="row">${t("games")}</th>${stats.map((row) => html`<td>${row?.count ?? 0}</td>`)}</tr>
         </tbody>
       </table>

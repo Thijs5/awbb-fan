@@ -4,12 +4,13 @@ import { getParam, setParam, setTitle, visibleLimit } from "../router";
 import { t } from "../store";
 import { filteredTeamLink, teamResultList, teamUpcomingSchedule } from "../team-games";
 import {
-  awaitData, chips, clubHeading, clubRowLink, clubRowSubtitle, emptyState, favouriteToggle, gameCard, gameList, icons, kit,
+  awaitData, chips, clubHeading, clubRowLink, clubRowSubtitle, emptyState, favouriteToggle, gameCard, gameList, icons, kit, kitSwatches,
   linkedRow, logo, matchupStats, multiChips, offlineNote, searchField, segmented, standingsView, viewSwitcher,
 } from "../templates";
 import { AppElement } from "./base";
 import { auderghem, games, runners, seriesId, standings } from "./component-examples";
 import "./calendar-feed";
+import "./copy-button";
 import "./settings-picker";
 import "./components-page.css";
 
@@ -62,16 +63,25 @@ export class ComponentsPage extends AppElement {
         <div class="component-inline">
           ${logo(runners.id, runners.logo, runners.name, 36)}
           ${logo(null, null, "AWBB", 36)}
-          ${kit("Bleu / Blanc")}
+          ${kit("Bleu / Blanc")} ${kitSwatches("Bleu", "Bleu")} ${kitSwatches("Bleu / Blanc", "Noir")}
           ${Object.values(icons).map((icon) => icon())}
         </div>
       `)}
 
       ${section("controls", t("componentControls"), html`
         ${searchField(query, t("searchClub"), (value) => setParam("q", value, { replace: true }))}
+        <div class="fact-reference">
+          <span>BW111037</span>
+          <copy-button .value=${"BW111037"} .label=${t("copyGameNo")} .copiedLabel=${t("gameNoCopied")} .iconOnly=${true}></copy-button>
+        </div>
         ${chips(t("league"), league, [{ value: null, label: t("allProvinces") }, ...leagues], (value) => setParam("league", value))}
         ${multiChips(t("clubs"), t("allProvinces"), selected, leagues, (value) =>
           setParam("leagues", value.length === 1 && value[0] === "Bxl-BW" ? null : value.join(",") || "all"))}
+        ${multiChips(t("team"), t("allTeams"), getParam("demoTeam") === "1" ? [1] : [], [{
+          value: 1,
+          label: "P3D B",
+          action: favouriteToggle(this.savedTeam, () => (this.savedTeam = !this.savedTeam), "team", "P3D B"),
+        }], (value) => setParam("demoTeam", value.length ? "1" : null))}
         ${segmented("gallery-views", t("games"), view, [
           { value: "results", label: t("results") },
           { value: "upcoming", label: t("upcoming") },
@@ -104,7 +114,7 @@ export class ComponentsPage extends AppElement {
         ${gameList({ games, focus, order: "asc", empty: t("noGames"), limit: visibleLimit(2), onMore: () => setParam("limit", String(games.length)) })}
       `)}
       ${section("recent-form", t("formRecent"), html`
-        ${gameList({ games: games.slice(1, 2), pool: games, standings, focus,
+        ${gameList({ games: games.slice(1, 2), standings, focus,
           order: "asc", empty: t("noUpcoming"), limit: 1, onMore: () => {} })}
       `)}
       ${section("compact-results", t("results"), html`
@@ -112,13 +122,13 @@ export class ComponentsPage extends AppElement {
       `)}
       ${section("team-schedule", t("upcoming"), html`
         ${teamUpcomingSchedule({
-          games: games.slice(1), pool: games, teamId: focus.teamId, grouped,
+          games: games.slice(1), teamId: focus.teamId, grouped,
           teamLink: filteredTeamLink(exampleTeam.teamId, "P3D B"),
           seriesForms: new Map([[seriesId, Object.fromEntries(standings.map((row) => [row.teamId, row.form]))]]),
           onToggle: () => setParam("layout", grouped ? null : "grouped"), limit: games.length, onMore: () => {},
         })}
       `)}
-      ${section("head-to-head-example", t("headToHead"), html`<div class="day-games">${gameCard(games[0], { showOutcomes: true })}</div>`)}
+      ${section("head-to-head-example", t("headToHead"), html`<div class="day-games">${gameCard(games[0], { showSeries: false, dateInCard: true })}</div>`)}
       ${section("standings", t("standings"), standingsView(standings, games, seriesId, focus, showStats, (value) => setParam("table", value ? "stats" : null)))}
       ${matchupStats(games[1], games)}
       ${section("calendar", t("componentCalendars"), html`

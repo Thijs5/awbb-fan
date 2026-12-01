@@ -46,8 +46,17 @@ export function dayHeading(date: string, lang: Lang, words: { today: string; tom
 /** Compact "sa 6/12". */
 export function shortDate(date: string, lang: Lang) {
   const d = asUtc(date);
-  const wd = new Intl.DateTimeFormat(LOCALES[lang], { weekday: "short", timeZone: "UTC" }).format(d).replace(".", "");
+  const wd = shortWeekday(d, lang).replace(".", "");
   return `${wd} ${d.getUTCDate()}/${d.getUTCMonth() + 1}`;
+}
+
+function shortWeekday(date: Date, lang: Lang) {
+  return new Intl.DateTimeFormat(LOCALES[lang], { weekday: "short", timeZone: "UTC" }).format(date);
+}
+
+export function compactDate(date: string, lang: Lang) {
+  const [, month, day] = date.split("-");
+  return `${cap(shortWeekday(asUtc(date), lang))} ${day}/${month}`;
 }
 
 export function initials(name: string): string {

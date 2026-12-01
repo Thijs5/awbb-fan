@@ -13,11 +13,14 @@ Guidance for coding agents (and humans) working on awbb-fan.
   emoji, glassy cards or purple defaults. Barlow / Barlow Condensed, a neutral
   light background and one orange accent. Use tabular figures for numbers, not
   monospace fonts.
-- **Use the design system.** Check [the component gallery](http://localhost:5173/components),
+- **Reuse UI across the app.** Check [the component gallery](http://localhost:5173/components),
   `src/templates.ts` and the shared elements in `src/elements/` before adding UI.
-  Reuse an existing component first, then extend it with a compatible variant
-  if needed. Use tokens from `src/tokens.css`. Add an example to the gallery
-  when you introduce or materially change a reusable component. See ADR 0004.
+  Use the same component wherever the app presents the same information or
+  action. Share its markup, styles and behavior. Extend it with a compatible
+  option when the page needs a different field or layout. When an existing
+  duplicate is in scope, move it onto the shared component. Use tokens from
+  `src/tokens.css` and update the gallery when a reusable component changes.
+  See ADR 0004.
 - **Keep view switches steady.** When views share a switcher, keep the controls
   and shared content aligned. For alternate tables such as Standings and
   Statistics, share header height, typography and cell padding, and keep common

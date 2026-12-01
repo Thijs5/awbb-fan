@@ -4,7 +4,7 @@ import type { ClubDetail } from "../../shared/types";
 import { Data, api } from "../data";
 import { belgianToday, splitGames, teamLabel } from "../format";
 import { getParam, setParam, setParams, setTitle, visibleLimit } from "../router";
-import { isFavourite, t, toggleFavourite } from "../store";
+import { isFavourite, isTeamFavourite, t, toggleFavourite, toggleTeamFavourite } from "../store";
 import { awaitData, clubHeading, favouriteToggle, filterCount, gameList, linkedRow, multiChips, segmented } from "../templates";
 import { AppElement } from "./base";
 import { filteredTeamLink, teamUpcomingSchedule } from "../team-games";
@@ -31,11 +31,11 @@ export class ClubPage extends AppElement {
 
   private teams(detail: ClubDetail) {
     const { club, games } = detail;
-    const map = new Map<number, { id: number; label: string; full: string; series: Map<number, { name: string; games: number }> }>();
+    const map = new Map<number, { id: number; label: string; full: string; savedLabel: string; series: Map<number, { name: string; games: number }> }>();
     for (const g of games) {
       for (const s of [g.home, g.away]) {
         if (s.clubId !== club.id) continue;
-        const entry = map.get(s.teamId) ?? { id: s.teamId, label: teamLabel(s.teamFull || s.team, club.name), full: s.team, series: new Map() };
+        const entry = map.get(s.teamId) ?? { id: s.teamId, label: teamLabel(s.teamFull || s.team, club.name), full: s.team, savedLabel: s.teamFull || s.team, series: new Map() };
         const inSeries = entry.series.get(g.seriesId) ?? { name: g.series, games: 0 };
         inSeries.games++;
         entry.series.set(g.seriesId, inSeries);
@@ -46,7 +46,7 @@ export class ClubPage extends AppElement {
   }
 
   private view(detail: ClubDetail) {
-    const { club, games } = detail;
+    const { seasonId, club, games } = detail;
     const teams = this.teams(detail);
     // ?team=52694 or ?team=52694,51626 — any number of teams
     const wanted = (getParam("team") ?? "").split(",");
@@ -68,18 +68,29 @@ export class ClubPage extends AppElement {
     const grouped = getParam("layout") === "grouped";
     const seriesForms = this.opponentForm.use(view === "upcoming" ? upcoming : [], limit);
     const teamLink = selected.length === 1 ? filteredTeamLink(selected[0].id, selected[0].label) : undefined;
+    const filters = teams.map((team) => {
+      const saved = { seasonId, teamId: team.id, clubId: club.id, label: team.savedLabel };
+      return {
+        value: team.id,
+        label: team.label,
+        // Older offline responses did not record the season.
+        action: Number.isSafeInteger(seasonId) && seasonId > 0
+          ? favouriteToggle(isTeamFavourite(saved), () => toggleTeamFavourite(saved), "team", team.label)
+          : undefined,
+      };
+    });
 
     const panel = html`
       ${view === "upcoming" ? ids.length === 1
         ? teamUpcomingSchedule({
-            games: upcoming, pool: games, teamId: ids[0], grouped, teamLink, seriesForms, limit, onMore: more,
+            games: upcoming, teamId: ids[0], grouped, teamLink, seriesForms, limit, onMore: more,
             onToggle: () => setParam("layout", grouped ? null : "grouped"),
           })
-        : gameList({ games: upcoming, focus, pool: games, seriesForms, order: "asc", empty: t("noUpcoming"), limit, onMore: more })
+        : gameList({ games: upcoming, focus, seriesForms, order: "asc", empty: t("noUpcoming"), limit, onMore: more })
         : nothing}
       ${view === "results"
         ? html`${teamLink ? html`<div class="schedule-layout">${teamLink}</div>` : nothing}
-            ${gameList({ games: results, focus, pool: games, order: "desc", empty: t("noResults"), limit, onMore: more })}`
+            ${gameList({ games: results, focus, order: "desc", empty: t("noResults"), limit, onMore: more })}`
         : nothing}
       ${view === "teams"
         ? html`<ul class="list" data-testid="team-list">
@@ -111,7 +122,7 @@ export class ClubPage extends AppElement {
       )}
 
       ${teams.length > 1 && view !== "teams" ? html`
-        ${multiChips<number>(t("team"), t("allTeams"), ids, teams.map((x) => ({ value: x.id, label: x.label })), (v) => {
+        ${multiChips(t("team"), t("allTeams"), ids, filters, (v) => {
           if (v.length || ids.length) {
             setParams({ team: v.length ? [...v].sort((a, b) => a - b).join(",") : null, limit: null });
           }

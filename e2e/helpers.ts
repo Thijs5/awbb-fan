@@ -12,6 +12,8 @@ export const test = base.extend<{ fav: number | number[] | null }>({
   fav: [null, { option: true }],
   page: async ({ page, fav }, use) => {
     await page.clock.setFixedTime(NOW);
+    await page.route("https://tile.openstreetmap.org/**", (route) =>
+      route.fulfill({ path: "e2e/fixtures/venue-tile.svg", contentType: "image/svg+xml" }));
     const ids = fav === null ? [] : Array.isArray(fav) ? fav : [fav];
     await page.addInitScript((ids) => {
       if (ids.length && !localStorage.getItem("favouriteClubs")) localStorage.setItem("favouriteClubs", JSON.stringify(ids));

@@ -1,7 +1,7 @@
 // Frontend helpers. Backend logic (mapping, calendar, cache) is tested in server/tests.
 import { describe, expect, it } from "vitest";
 import { parseColours } from "../shared/colors";
-import { meetings, previousMeeting } from "../shared/games";
+import { meetings } from "../shared/games";
 import type { Game } from "../shared/types";
 import { initials, teamLabel } from "../src/format";
 import { kitColourLabel } from "../src/kit-colours";
@@ -52,11 +52,6 @@ describe("meetings", () => {
   const next = game(4, "2027-02-01", 1, 2, null);
   const pool = [first, other, second, next];
 
-  it("finds the latest earlier meeting, in either home/away order", () => {
-    expect(previousMeeting(next, pool)?.id).toBe(3);
-    expect(previousMeeting(second, pool)?.id).toBe(1);
-    expect(previousMeeting(first, pool)).toBeNull();
-  });
   it("lists all meetings oldest first", () => {
     expect(meetings(next, pool).map((g) => g.id)).toEqual([1, 3, 4]);
   });

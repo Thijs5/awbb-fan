@@ -68,7 +68,7 @@ export class TeamPage extends AppElement {
     const panel = html`
       ${standings ? awaitData(standings, (s) => s.series.id === main?.id ? standingsView(s.standings, s.games, s.series.id, focus, getParam("table") === "stats", (stats) => setParam("table", stats ? "stats" : null)) : nothing) : nothing}
       ${view === "upcoming" ? teamUpcomingSchedule({
-        games: upcoming, pool: games, teamId: team.id, grouped, seriesForms, limit, onMore: more,
+        games: upcoming, teamId: team.id, grouped, seriesForms, limit, onMore: more,
         onToggle: () => setParam("layout", grouped ? null : "grouped"),
       }) : nothing}
       ${view === "results" ? teamResultList(results, team.id, today, limit, more) : nothing}

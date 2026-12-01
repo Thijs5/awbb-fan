@@ -54,7 +54,9 @@ test("series and matchup averages use eligible scores and retain official record
   await expect(stats.getByRole("columnheader")).toHaveText(["RBC Auderghem", "RBC Éclair B"]);
   await expect(stats.getByRole("row").filter({ hasText: "Écart moyen" }).getByRole("cell")).toHaveText(["+10", "−10"]);
   await expect(stats.getByRole("row").filter({ hasText: /^Matchs/ }).getByRole("cell")).toHaveText(["1", "1"]);
-  await expect(page.getByTestId("scoreboard").locator(".board-record").first()).toHaveText("2V · 3D");
+  await expect(stats.locator("tbody strong")).toHaveText(["+10", "70", "60"]);
+  await expect(stats.locator("tbody strong").first()).toHaveCSS("font-weight", "700");
+  await expect(page.getByTestId("scoreboard").locator(".board-context .form").first()).toBeVisible();
 });
 
 test("series statistics and pre-match comparison fit phone and desktop layouts", async ({ page }, info) => {

@@ -90,7 +90,9 @@ test("the component gallery shows compact and grouped team schedules", async ({ 
   const schedule = page.getByRole("region", { name: "À venir", exact: true });
   const fixtures = schedule.getByRole("list", { name: "À venir" });
   await expect(fixtures.getByTestId("game")).toHaveCount(2);
-  const form = fixtures.getByTestId("game").first().getByRole("img", { name: /^Forme récente/ });
+  const first = fixtures.getByTestId("game").first();
+  await expect(first.getByRole("img", { name: /^Forme récente/ })).toHaveCount(1);
+  const form = first.locator(".team-game-opponent").getByRole("img", { name: /^Forme récente/ });
   await expect(form.locator(".form-mark")).toHaveText(isDesktop(info) ? ["V", "V", "D", "V", "D"] : ["D", "V", "D"]);
   const postponed = fixtures.getByTestId("game").last();
   await expect(postponed.locator(".tag-warn")).toBeVisible();

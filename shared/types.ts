@@ -111,6 +111,7 @@ export interface Meta {
 }
 
 export interface ClubDetail {
+  seasonId: number;
   club: Club;
   games: Game[];
 }

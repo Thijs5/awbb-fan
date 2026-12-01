@@ -65,7 +65,7 @@ export class ClubsPage extends AppElement {
 }
 
 function clubRow(club: Club, isFav: boolean) {
-  const trailing = isFav ? html`<span class="row-fav">${icons.star(true)}</span>` : undefined;
+  const trailing = isFav ? html`<span class="row-fav">${icons.star(true)}</span>${icons.chevron()}` : undefined;
   return html`<li>${clubRowLink(club, "club-row", trailing)}</li>`;
 }
 

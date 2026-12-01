@@ -85,6 +85,9 @@ test.describe("favourite club", () => {
     await page.getByRole("tab", { name: /Résultats/ }).click();
     const first = page.getByTestId("game").first();
     await expect(first.locator(".score").first()).toHaveText(/\d+/);
+    await expect(first.locator(".game-link .chevron")).toBeVisible();
+    await expect(first.locator(".team-line.is-winner .team-link")).toHaveCSS("font-weight", "700");
+    await expect(first.locator(".team-line:not(.is-winner) .team-link")).toHaveCSS("font-weight", "500");
     // win/loss badge from the club's point of view
     await expect(first.locator(".result")).toHaveText(/^[VD]$/);
     await shot(page, info, "12-club-results", { fullPage: false });
@@ -102,15 +105,45 @@ test.describe("favourite club", () => {
     await expect(page.getByTestId("calendar-default")).toHaveAttribute("href", new RegExp(`^webcal://.+/ics/team/${TEAM}\\.ics\\?lang=fr$`));
     const list = page.getByRole("list", { name: "À venir" });
     const first = list.getByTestId("game").first();
+    const chevron = first.locator(".game-link .chevron");
+    await expect(chevron).toBeVisible();
+    expect(await chevron.evaluate((icon) => {
+      const bounds = icon.getBoundingClientRect();
+      const card = icon.closest(".game")!.getBoundingClientRect();
+      return bounds.right <= card.right && card.right - bounds.right <= 10;
+    })).toBe(true);
     await expect(first.getByRole("link", { name: "Atlas Brussels BB Academy", exact: true })).toBeVisible();
     await expect(first.locator("time").first()).toHaveAttribute("datetime", "2026-12-05");
+    await expect(first.locator(".team-game-date")).toHaveText("Sam. 05/12");
     await expect(first.locator("time").last()).toHaveText("17:00");
+    await expect(first.locator(".team-fixture-time")).toHaveCSS("font-variant-numeric", "tabular-nums");
+    const [day, time] = await Promise.all([
+      first.locator(".team-game-date").boundingBox(),
+      first.locator(".team-fixture-time").boundingBox(),
+    ]);
+    expect(day!.x).toBeCloseTo(time!.x, 0);
+    for (const value of [first.locator(".team-game-date"), first.locator(".team-fixture-time")]) {
+      const widths = await value.evaluate(async (element) => {
+        await document.fonts.ready;
+        const node = [...element.childNodes].find((item) => item.nodeType === Node.TEXT_NODE)!;
+        const range = document.createRange();
+        return [...element.textContent!].flatMap((character, i) => {
+          if (!/\d/.test(character)) return [];
+          range.setStart(node, i);
+          range.setEnd(node, i + 1);
+          return [range.getBoundingClientRect().width];
+        });
+      });
+      expect(Math.max(...widths) - Math.min(...widths)).toBeLessThan(0.1);
+    }
     await expect(first).toContainText("Extérieur");
-    const previous = first.getByTestId("previous-meeting");
-    await expect(previous).toHaveAccessibleName(/Atlas Brussels BB Academy a gagné 60–40/);
-    await expect(previous).toHaveText(/Dernier\s*40–60/);
-    const form = first.getByRole("img", { name: /^Forme récente/ });
-    await expect(form.locator(".form-mark")).toHaveCount(isDesktop(info) ? 5 : 3);
+    await expect(list.getByTestId("previous-meeting")).toHaveCount(0);
+    await expect(first.getByRole("img", { name: /^Forme récente/ })).toHaveCount(1);
+    await expect(first.locator(".team-fixture-when club-logo")).toHaveCount(0);
+    const opponentForm = first.getByRole("img", { name: /^Forme récente · Atlas Brussels BB Academy/ });
+    await expect(opponentForm.locator(".form-mark")).toHaveCount(isDesktop(info) ? 5 : 3);
+    const [formBounds, chevronBounds] = await Promise.all([opponentForm.boundingBox(), chevron.boundingBox()]);
+    expect(formBounds!.y + formBounds!.height / 2).toBeCloseTo(chevronBounds!.y + chevronBounds!.height / 2, 0);
     await shot(page, info, "13-club-team-filter", { fullPage: false });
     if (!isDesktop(info)) {
       const expectVisibleRows = async (count: number) => {
@@ -125,6 +158,8 @@ test.describe("favourite club", () => {
       await page.setViewportSize({ width: 390, height: 844 });
     }
     if (isDesktop(info)) {
+      await chevron.hover();
+      await shot(page, info, "13k-hover-fixture-chevron", { fullPage: false });
       await teamPage.hover();
       await shot(page, info, "13h-hover-filtered-team-link", { fullPage: false });
       await first.locator(".game-link").hover({ position: { x: 16, y: 16 } });
@@ -151,8 +186,9 @@ test.describe("favourite club", () => {
     await expect(page.locator(".day-heading").first()).toHaveText("Samedi 5 décembre");
     await expect(page.getByTestId("game")).toHaveCount(count);
     const groupedGame = page.getByTestId("game").first();
-    await expect(groupedGame.locator(".team-line.is-ours .game-form")).toHaveCount(0);
-    await expect(groupedGame.getByRole("img", { name: /^Forme récente/ })).toHaveCount(1);
+    await expect(groupedGame.locator(".game-link .chevron")).toBeVisible();
+    await expect(groupedGame.locator(".team-line.is-ours .game-form")).toHaveCount(1);
+    await expect(groupedGame.getByRole("img", { name: /^Forme récente/ })).toHaveCount(2);
     await shot(page, info, "13e-club-team-grouped", { fullPage: false });
     await page.reload();
     await expect(group).toHaveAttribute("aria-pressed", "true");
@@ -161,7 +197,7 @@ test.describe("favourite club", () => {
     await compact.click();
     await expect(compact).toHaveAttribute("aria-pressed", "true");
     await expect(list.getByTestId("game")).toHaveCount(count);
-    await first.locator(".game-link").click({ position: { x: 16, y: 16 } });
+    await chevron.click();
     await expect(page).toHaveURL(/\/match\/6291\/470426$/);
   });
 
@@ -186,6 +222,52 @@ test.describe("favourite club", () => {
     await expect(page.getByTestId("favourite-team")).toHaveCount(1);
   });
 
+  test("the star inside a team chip saves the team independently of its filter", async ({ page }, info) => {
+    const club = `/club/${CLUB}`;
+    await page.goto(club);
+    const filter = page.getByRole("button", { name: "P3D B", exact: true });
+    const star = page.getByRole("button", { name: "Équipe favorite P3D B" });
+    const path = star.locator("svg path");
+    await expect(star).toHaveAttribute("aria-pressed", "false");
+    await expect(path).toHaveAttribute("fill", "none");
+
+    await filter.click();
+    const filtered = page.url();
+    await expect(filter).toHaveAttribute("aria-pressed", "true");
+    const tag = page.locator(".chip-with-action").filter({ has: star });
+    if (isDesktop(info)) {
+      await filter.hover();
+      const hoverBackground = await tag.evaluate((element) => getComputedStyle(element).backgroundColor);
+      await star.hover();
+      await expect(tag).toHaveCSS("background-color", hoverBackground);
+      await expect(filter).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+      await expect(star).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    }
+    const background = await tag.evaluate((element) => getComputedStyle(element).backgroundColor);
+    await shot(page, info, "13i-team-chip-star-outline", { fullPage: false });
+
+    await star.press("Space");
+    await expect(star).toBeFocused();
+    await expect(star).toHaveAttribute("aria-pressed", "true");
+    await expect(path).toHaveAttribute("fill", "currentColor");
+    await expect(filter).toHaveAttribute("aria-pressed", "true");
+    await expect(tag).toHaveCSS("background-color", background);
+    await expect(page).toHaveURL(filtered);
+    await shot(page, info, "13j-team-chip-star-filled", { fullPage: false });
+
+    await filter.click();
+    await expect(star).toHaveAttribute("aria-pressed", "true");
+    await expect(page).toHaveURL(club);
+    await page.getByRole("link", { name: "Favoris", exact: true }).filter({ visible: true }).click();
+    await expect(page.getByTestId("favourite-team")).toHaveAttribute("href", `/team/${TEAM}`);
+    await page.goBack();
+    await expect(star).toHaveAttribute("aria-pressed", "true");
+    await star.click();
+    await expect(path).toHaveAttribute("fill", "none");
+    await expect(filter).toHaveAttribute("aria-pressed", "false");
+    await expect(page).toHaveURL(club);
+  });
+
   test("several teams can be selected at once", async ({ page }, info) => {
     await page.goto(`/club/${CLUB}`);
     const upcoming = async () => Number(await page.getByRole("tab", { name: /À venir/ }).locator(".count").textContent());
@@ -201,7 +283,7 @@ test.describe("favourite club", () => {
     const leagueGame = page.getByTestId("game").filter({
       has: page.locator('a.game-link[href="/match/6291/470426"]'),
     });
-    await expect(leagueGame.getByRole("img", { name: /^Forme récente/ })).toHaveCount(1);
+    await expect(leagueGame.getByRole("img", { name: /^Forme récente/ })).toHaveCount(2);
     await expect(chip("P3D B")).toHaveAttribute("aria-pressed", "true");
     await expect(chip("P2H A")).toHaveAttribute("aria-pressed", "true");
     await expect(chip("Toutes")).toHaveAttribute("aria-pressed", "false");

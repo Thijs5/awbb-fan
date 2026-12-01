@@ -42,7 +42,7 @@ test.describe("series page", () => {
     await shot(page, info, "23-series-results", { fullPage: false });
   });
 
-  test("upcoming shows team form and the previous score within the card rows", async ({ page }, info) => {
+  test("upcoming shows team form within the card rows", async ({ page }, info) => {
     await page.goto(`/series/${SERIES}?view=upcoming`);
     const game = page.getByTestId("game").filter({
       has: page.locator(`a.game-link[href="/match/${SERIES}/470352"]`),
@@ -50,7 +50,7 @@ test.describe("series page", () => {
     const forms = game.getByRole("img", { name: /^Forme récente/ });
     await expect(forms).toHaveCount(2);
     await expect(forms.first().locator(".form-mark")).toHaveCount(isDesktop(info) ? 5 : 3);
-    await expect(game.locator(".game-time").getByTestId("previous-meeting")).toHaveText(/Dernier\s*44–57/);
+    await expect(game.getByTestId("previous-meeting")).toHaveCount(0);
     await expect(game.getByRole("link", { name: /Centre Sportif/ })).toHaveCount(0);
     const formFits = await game.locator(".team-line").evaluateAll((rows) => rows.every((row) => {
       const name = row.querySelector(".team-name")!.getBoundingClientRect();

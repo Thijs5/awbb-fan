@@ -41,7 +41,7 @@ export class SeriesPage extends AppElement {
       ? standingsView(standings, games, series.id, focus, getParam("table") === "stats", (stats) => setParam("table", stats ? "stats" : null))
       : html`
           ${view === "upcoming" && upcoming.length && standings.some((row) => row.form.length) ? html`<p class="form-note muted small">${t("formRecent")}</p>` : ""}
-          ${gameList({ games: view === "upcoming" ? upcoming : results, focus, pool: games, order: view === "upcoming" ? "asc" : "desc",
+          ${gameList({ games: view === "upcoming" ? upcoming : results, focus, order: view === "upcoming" ? "asc" : "desc",
             empty: t(view === "upcoming" ? "noUpcoming" : "noResults"), showSeries: false, timeColumn: view === "upcoming",
             standings: view === "upcoming" ? standings : undefined, limit, onMore: more })}
         `;

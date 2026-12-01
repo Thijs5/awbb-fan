@@ -64,7 +64,7 @@ test("an empty team filter announces zero and preserves the upcoming view", asyn
     await route.fulfill({ response, json: detail });
   });
   await page.goto(`/club/${CLUB}`);
-  const chip = page.getByRole("button", { name: "P3D B" });
+  const chip = page.getByRole("button", { name: "P3D B", exact: true });
   await chip.focus();
   await page.keyboard.press("Space");
   await expect(chip).toBeFocused();

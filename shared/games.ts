@@ -1,9 +1,13 @@
 // Game helpers for the app (the PHP calendar has its own copy in server/src/Features/Calendar/Notes.php).
 
-import type { Game } from "./types";
+import type { Game, Side } from "./types";
 
 export const isFlagged = (g: Game) => g.status === "postponed" || g.status === "cancelled" || g.status === "stopped";
 export const hasScore = (g: Game) => g.status === "played" && g.home.score !== null && g.away.score !== null;
+
+export function isWinningSide(side: Side, opponent: Side) {
+  return !side.forfeit && !opponent.forfeit && side.score !== null && opponent.score !== null && side.score > opponent.score;
+}
 
 /** Whether a fixture is known to have started before the reference match. */
 export function isBeforeMatch(game: Game, match: Game): boolean {
@@ -22,20 +26,6 @@ export function address(g: Game): string {
   const v = g.venue;
   return [v.name, v.street, [v.zip, v.city].filter(Boolean).join(" ")].filter(Boolean).join(", ");
 }
-
-/** Most recent played meeting of the same two teams before `g`. */
-export function previousMeeting(g: Game, pool: Game[]): Game | null {
-  const pair = (x: Game) => [x.home.teamId, x.away.teamId].sort((a, b) => a - b).join("-");
-  const key = pair(g);
-  let best: Game | null = null;
-  for (const x of pool) {
-    if (x.id === g.id || !hasScore(x) || pair(x) !== key) continue;
-    if (x.date > g.date || (x.date === g.date && (x.time ?? "") >= (g.time ?? ""))) continue;
-    if (!best || x.date > best.date) best = x;
-  }
-  return best;
-}
-
 
 /** All games between the two teams of `g`, oldest first (includes `g`). */
 export function meetings(g: Game, pool: Game[]): Game[] {

@@ -22,7 +22,8 @@ final class ShowClub
         if (!$club) {
             return Response::notFound();
         }
-        $games = $this->awbb->clubGames($club['id'], $this->awbb->seasonFrom($request));
-        return Response::json(['club' => $club, 'games' => $this->awbb->withVenues($games)], 120);
+        $seasonId = $this->awbb->seasonFrom($request);
+        $games = $this->awbb->clubGames($club['id'], $seasonId);
+        return Response::json(['seasonId' => $seasonId, 'club' => $club, 'games' => $this->awbb->withVenues($games)], 120);
     }
 }

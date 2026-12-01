@@ -1,6 +1,6 @@
 import { appPath } from "../paths";
 import { html, nothing } from "lit";
-import { address, hasScore, mapsUrl, meetings } from "../../shared/games";
+import { address, hasScore, isWinningSide, mapsUrl, meetings } from "../../shared/games";
 import type { Game, SeriesDetail, Side, Standing, Venue } from "../../shared/types";
 import { Data, api } from "../data";
 import { dayHeading, scoringMargin, shortDate } from "../format";
@@ -8,18 +8,10 @@ import { LOCALES } from "../i18n";
 import { commonOpponents } from "../match-opponents";
 import { getParam, setParam, setTitle, visibleLimit } from "../router";
 import { lang, t } from "../store";
-import { awaitData, emptyState, formBadges, gameList, gameStatusTag, icons, kit, logo, matchupStats, scoreOutcome } from "../templates";
+import { awaitData, emptyState, formBadges, gameList, gameStatusTag, kitSwatches, logo, matchupStats, scoreOutcome } from "../templates";
 import { AppElement } from "./base";
-
-function teamKit(side: Side, role: "home" | "away") {
-  return html`<div class="match-kit-${role}">
-    <p class="match-kit-team">${side.team}</p>
-    <dl class="match-kit">
-      <div><dt>${t("jersey")}</dt><dd>${side.jersey ? kit(side.jersey) : t("kitNotListed")}</dd></div>
-      <div><dt>${t("shorts")}</dt><dd>${side.shorts ? kit(side.shorts) : t("kitNotListed")}</dd></div>
-    </dl>
-  </div>`;
-}
+import "./copy-button";
+import "./venue-map";
 
 export class MatchPage extends AppElement {
   static properties = {
@@ -33,17 +25,7 @@ export class MatchPage extends AppElement {
 
   private venueMap({ lat, lng }: Venue) {
     if (!navigator.onLine || lat == null || lng == null || !Number.isFinite(lat) || !Number.isFinite(lng)) return nothing;
-    const bbox = [lng - 0.0044, lat - 0.002, lng + 0.0044, lat + 0.002].map((value) => value.toFixed(5)).join(",");
-    const params = new URLSearchParams({ bbox, layer: "mapnik", marker: `${lat},${lng}` });
-    const active = getParam("map") === "interactive";
-    return html`<div class="venue-map-actions">
-        <button type="button" class="button" aria-controls="venue-map"
-          @click=${() => setParam("map", active ? null : "interactive")}>
-          ${t(active ? "venueMapExit" : "venueMapInteract")}
-        </button>
-      </div>
-      <iframe id="venue-map" class="venue-map" title=${t("venueMap")} loading="lazy" ?inert=${!active}
-        src=${`https://www.openstreetmap.org/export/embed.html?${params}`}></iframe>`;
+    return html`<venue-map class="venue-map-panel" .lat=${lat} .lng=${lng}></venue-map>`;
   }
 
   render() {
@@ -60,23 +42,24 @@ export class MatchPage extends AppElement {
   }
 
   private side(s: Side, opponent: Side, standing: Standing | undefined, align: "home" | "away", played: boolean) {
-    return html`<div class="board-side board-${align}">
-      ${logo(s.clubId, s.logo, s.club || s.team, 48)}
+    const showResult = played || s.forfeit;
+    return html`<div class=${`board-side board-${align}` + (played && isWinningSide(s, opponent) ? " is-winner" : "")}>
+      <div class="board-crest">
+        ${logo(s.clubId, s.logo, s.club || s.team, 48)}
+        ${kitSwatches(s.jersey, s.shorts)}
+      </div>
       <div class="board-identity">
         <span class="board-role">${t(align === "home" ? "home" : "awayGame")}</span>
         <a class="board-team" href=${appPath(`/team/${s.teamId}`)}>${s.team}</a>
         ${s.clubId && s.club && !s.team.startsWith(s.club) ? html`<a class="board-club" href=${appPath(`/club/${s.clubId}`)}>${s.club}</a>` : nothing}
-        ${standing ? html`<span class="board-standing">${t("currentRank")} #${standing.position} · ${standing.points} ${t("pointsShort").toLowerCase()}</span>` : nothing}
-        ${standing && standing.played > 0 ? html`<span class="board-record">
-          ${t("winLossRecord", { wins: String(standing.wins), losses: String(standing.losses) })}
-          ${standing.draws ? html` · ${standing.draws}${t("resultDraw")}` : nothing}
-          ${standing.forfeits ? html` · ${t(standing.forfeits === 1 ? "oneForfeit" : "forfeitCount", { n: String(standing.forfeits) })}` : nothing}
-        </span>` : nothing}
-        ${standing?.form.length ? html`<span class="board-form"><span>${t("form")}</span>${formBadges(standing.form)}</span>` : nothing}
+        ${standing ? html`<div class="board-context">
+          <span class="board-standing"><span class="visually-hidden">${t("currentRank")} </span>#${standing.position} · ${standing.points} ${t("pointsShort").toLowerCase()}</span>
+          ${standing.form.length ? formBadges(standing.form, s.team) : nothing}
+        </div>` : nothing}
       </div>
-      ${played || s.forfeit ? html`<div class="board-result">
-        ${played ? html`<span class="board-score">${s.score}</span>` : nothing}
-        ${s.forfeit ? html`<span class="tag tag-warn">${t("forfeit")}</span>` : played && !opponent.forfeit ? scoreOutcome(s.score, opponent.score) : nothing}
+      ${showResult ? html`<div class="board-result">
+        ${played ? html`<span class=${isWinningSide(opponent, s) ? "board-score is-loser" : "board-score"}>${s.score}</span>` : nothing}
+        ${s.forfeit ? html`<span class="tag tag-warn">${t("forfeit")}</span>` : !opponent.forfeit ? scoreOutcome(s.score, opponent.score) : nothing}
       </div>` : nothing}
     </div>`;
   }
@@ -86,9 +69,9 @@ export class MatchPage extends AppElement {
     const played = hasScore(game);
     const h2h = meetings(game, games).filter((g) => g.id !== game.id);
     const limit = visibleLimit(50);
-    const kitsOpen = getParam("kits") === "open";
     const maps = mapsUrl(game);
     const addr = address(game);
+    const map = this.venueMap(game.venue);
     const time = game.status === "scheduled" || played ? game.time : null;
     return html`
       <header class="series-head">
@@ -110,34 +93,32 @@ export class MatchPage extends AppElement {
         ${this.side(game.away, game.home, byTeam.get(game.away.teamId), "away", played)}
       </section>
 
-      <div class="facts">
-        ${this.venueMap(game.venue)}
-        ${addr || game.ref ? html`<dl class="match-facts">
-          ${addr ? html`<div class="fact">
+      ${maps || game.ref ? html`<div class="venue-card" data-testid="venue-card">
+        <dl class="facts">
+          ${game.ref ? html`<div class="fact fact-game-number">
+            <dt>${t("gameNo")}</dt>
+            <dd class="fact-reference">
+              <span>${game.ref}</span>
+              <copy-button .value=${game.ref} .label=${t("copyGameNo")} .copiedLabel=${t("gameNoCopied")} .iconOnly=${true}></copy-button>
+            </dd>
+          </div>` : nothing}
+          ${maps ? html`<div class="fact">
             <dt>${t("venue")}</dt>
             <dd>
               ${addr}
-              ${maps ? html`<a href=${maps} target="_blank" rel="noopener" class="fact-link" data-testid="directions">${t("directions")} ↗</a>` : nothing}
+              <a href=${maps} target="_blank" rel="noopener" class="fact-link" data-testid="directions">${t("directions")} ↗</a>
             </dd>
           </div>` : nothing}
-          ${game.ref ? html`<div class="fact"><dt>${t("gameNo")}</dt><dd>${game.ref}</dd></div>` : nothing}
-        </dl>` : nothing}
-        <details class="match-kits" data-testid="match-kits" ?open=${kitsOpen}>
-          <summary @click=${(event: MouseEvent) => {
-            event.preventDefault();
-            setParam("kits", kitsOpen ? null : "open");
-          }}><span>${t("kitColours")}</span>${icons.chevron()}</summary>
-          <div class="match-kit-pair">${teamKit(game.home, "home")}${teamKit(game.away, "away")}</div>
-        </details>
-      </div>
-
-      ${matchupStats(game, games)}
+        </dl>
+        ${map}
+      </div>` : nothing}
 
       <section class="group" data-testid="head-to-head">
         <h2 class="group-title">${t("headToHead")}</h2>
         ${gameList({
           games: h2h,
-          showOutcomes: true,
+          dateInCard: true,
+          standings,
           order: "asc",
           empty: t("firstMeeting"),
           showSeries: false,
@@ -145,6 +126,7 @@ export class MatchPage extends AppElement {
           onMore: () => setParam("limit", String(limit + 50)),
         })}
       </section>
+      ${matchupStats(game, games)}
       ${this.opponentComparison(game, games)}
     `;
   }

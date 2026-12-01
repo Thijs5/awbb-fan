@@ -21,3 +21,7 @@ squad.
 Use cached season metadata to validate team shortcuts on the Favourites screen.
 Current-season shortcuts link to the public team page, which loads the team
 and uses the same default view for every visitor.
+
+Club game responses include the season used to fetch the games. Team filter
+chips use that season when saving a team, including when displaying cached
+games. The star changes fill independently of the filter selection.

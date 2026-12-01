@@ -141,33 +141,29 @@ test("team links restore the stats and achievements selections", async ({ page }
   await expect(stats).toHaveAttribute("aria-pressed", "false");
 });
 
-test("a match link restores kit colours and explicit theme", async ({ page }, info) => {
-  await page.route("https://www.openstreetmap.org/export/embed.html?*", (route) =>
-    route.fulfill({ path: "e2e/fixtures/venue-map.html", contentType: "text/html" }));
+test("a match link restores an explicit theme", async ({ page }, info) => {
   await page.emulateMedia({ colorScheme: "light" });
   await page.goto(`/match/${SERIES}/470352`);
-  const kits = page.getByTestId("match-kits");
-  await kits.locator("summary").press("Enter");
-  await expect(kits).toHaveAttribute("open", "");
+  const board = page.getByTestId("scoreboard");
+  const kits = board.locator(".kit-swatches");
+  await expect(kits).toHaveCount(2);
   await settingsTrigger(page).click();
   await page.getByRole("button", { name: "Sombre", exact: true }).click();
-  await expect(page).toHaveURL(/kits=open&theme=dark$/);
+  await expect(page).toHaveURL(/theme=dark$/);
 
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-  await expect(kits).toHaveAttribute("open", "");
-  await kits.scrollIntoViewIfNeeded();
-  if (isDesktop(info)) await kits.locator("summary").hover();
+  await expect(kits).toHaveCount(2);
+  await board.scrollIntoViewIfNeeded();
+  if (isDesktop(info)) await board.locator(".board-team").first().hover();
   await shot(page, info, "url-match-kits", { fullPage: false });
 
   await page.getByRole("link", { name: "P3 Dames A", exact: true }).click();
   await expect(page).toHaveURL(`/series/${SERIES}?theme=dark`);
   await page.goBack();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-  await expect(kits).toHaveAttribute("open", "");
+  await expect(kits).toHaveCount(2);
   await page.goBack();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
-  await expect(kits).toHaveAttribute("open", "");
-  await page.goBack();
-  await expect(kits).not.toHaveAttribute("open", "");
+  await expect(kits).toHaveCount(2);
 });

@@ -18,7 +18,11 @@ and related feature templates, such as `src/team-games.ts`. Use a shared Lit
 element when a component owns state or behavior, as `calendar-feed` does.
 
 Before building a UI, open the gallery at `/components` and look for a matching
-component. Reuse it as-is when possible. Extend it with a compatible option
+component. Use the same markup, styling and interaction across pages that
+present the same kind of information or action. For example, head-to-head
+games use the shared fixture and result cards, with an option to place dates
+inside each card. Bring any in-scope duplicate onto the shared implementation.
+Reuse the component as-is when possible. Extend it with a compatible option
 when two callers need the same behavior with different presentation, and keep
 existing defaults intact. Create a separate component when the interaction or
 semantics differ enough that an extension would complicate the existing one.
@@ -60,7 +64,7 @@ fails this review.
 | Palette, type, spacing | `src/tokens.css` |
 | Logos, icons, search, filters, tabs, rows, and common states | `src/templates.ts` |
 | Match cards, results, and standings | `src/templates.ts`, `src/team-games.ts` |
-| Calendar subscriptions and copy feedback | `src/elements/calendar-feed.ts` |
+| Calendar subscriptions and copy feedback | `src/elements/calendar-feed.ts`, `src/elements/copy-button.ts` |
 | Language and appearance settings | `src/elements/settings-picker.ts` |
 | Match scoreboard and favourite shortcuts | `src/elements/match-page.ts`, `src/elements/home-page.ts` |
 | Interactive examples | `src/elements/components-page.ts` |

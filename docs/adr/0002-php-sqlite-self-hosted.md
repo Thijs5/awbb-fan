@@ -57,6 +57,6 @@ The first backend was a Cloudflare Worker. It worked, but:
 - One host serves everything; no free global CDN in front of it. Static assets
   get long-lived cache headers; put a CDN in front later if needed.
 - The game-mapping and calendar code moved from TypeScript to PHP. The frontend
-  keeps small TypeScript helpers (colours, previous meeting) for the UI, so those
+  keeps small TypeScript helpers (colours, head-to-head meetings) for the UI, so those
   two exist in both languages and are covered by tests on both sides.
 - Hosting is no longer free unless it runs on own hardware (e.g. a NAS).
