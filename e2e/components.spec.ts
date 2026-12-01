@@ -58,7 +58,7 @@ test("the component gallery uses interactive examples and the app theme", async 
   await games.screenshot({ ...sectionShot, path: `${shots}/71-component-game-cards.png` });
 
   const copy = gallery.getByTestId("copy-link");
-  await expect(copy).toHaveCount(2);
+  await expect(copy).toHaveCount(3);
   await copy.first().click();
   await expect(copy.first()).toHaveText("Lien copié");
   await expect(copy.last()).toHaveText("Copier le lien");

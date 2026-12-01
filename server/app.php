@@ -40,6 +40,7 @@ $router = (new Router())
     ->get('/ics/club/{id}.ics', new CalendarFeed($awbb, 'club'))
     ->get('/ics/team/{id}.ics', new CalendarFeed($awbb, 'team'))
     ->get('/ics/series/{id}.ics', new CalendarFeed($awbb, 'series'))
+    ->get('/ics/game/{seriesId}/{id}.ics', new CalendarFeed($awbb, 'game'))
     ->getRegex('#^/img/(?P<path>uploads\d*/[\w./%-]+\.(?:png|jpe?g|gif|webp|svg))$#i', new ServeLogo($cache, $upstream, $config));
 
 $request = Request::fromGlobals();

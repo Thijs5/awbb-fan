@@ -1,4 +1,4 @@
-import { CLUB, TEAM, expect, test } from "./helpers";
+import { CLUB, SERIES, TEAM, expect, test } from "./helpers";
 
 // Backend endpoints (run once, on the desktop project).
 test.describe("api", () => {
@@ -39,6 +39,28 @@ test.describe("api", () => {
     const summaries = ics.split("\r\n").filter((l) => l.startsWith("SUMMARY:"));
     expect(summaries.length).toBe(18);
     for (const s of summaries) expect(s).toContain("CRBB The Runners B");
+  });
+
+  test("game calendar feed only publishes the requested game", async ({ request }) => {
+    const res = await request.get(`/ics/game/${SERIES}/470352.ics?lang=en`);
+    expect(res.ok()).toBeTruthy();
+    expect(res.headers()["content-type"]).toContain("text/calendar");
+    const ics = (await res.text()).replace(/\r\n /g, "");
+    expect(ics.match(/^BEGIN:VEVENT$/gm)).toHaveLength(1);
+    expect(ics).toContain("X-WR-CALNAME:Games – RBC Auderghem – RBC Éclair B");
+    expect(ics).toContain("UID:game-470352@awbb-fan");
+    expect(ics).toContain("DTSTART;TZID=Europe/Brussels:20261205T170000");
+    expect(ics).toContain("LOCATION:Centre Sportif d'Auderghem");
+    expect(ics).toContain("Status: To be played");
+    expect(ics).toMatch(/\r\nURL:http.+\/match\/6291\/470352\r\n/);
+
+    const played = await request.get(`/ics/game/${SERIES}/470350.ics?lang=nl`);
+    expect(played.ok()).toBeTruthy();
+    expect((await played.text()).replace(/\r\n /g, "")).toContain("SUMMARY:RBC Auderghem 40–47 CRBB The Runners B");
+
+    expect((await request.get(`/ics/game/${SERIES}/99999997.ics`)).status()).toBe(404);
+    expect((await request.get("/ics/game/6576/470352.ics")).status()).toBe(404);
+    expect((await request.get(`/ics/game/${SERIES}/abc.ics`)).status()).toBe(404);
   });
 
   test("team API", async ({ request }) => {
@@ -123,6 +145,7 @@ test.describe("upstream calls to awbb.be", () => {
     for (let i = 0; i < 5; i++) {
       expect((await request.get("/api/series/6291")).ok()).toBeTruthy();
       expect((await request.get("/ics/series/6291.ics?lang=nl")).ok()).toBeTruthy();
+      expect((await request.get("/ics/game/6291/470352.ics?lang=nl")).ok()).toBeTruthy();
       const form = await request.get("/api/series/6291/form");
       expect(form.ok()).toBeTruthy();
       expect((await form.json())[51626]).toEqual(["W", "L", "L", "L", "L"]);
@@ -146,6 +169,13 @@ test.describe("upstream calls to awbb.be", () => {
     test.skip(!process.env.FIXTURE_URL, "needs the fixture server");
     const id = 99999998;
     expect((await request.get(`/api/series/${id}/form`)).status()).toBe(404);
+    expect(Object.keys(await stats(request)).filter((key) => key.includes(String(id)))).toEqual([]);
+  });
+
+  test("unknown game ids never reach awbb.be", async ({ request }) => {
+    test.skip(!process.env.FIXTURE_URL, "needs the fixture server");
+    const id = 99999997;
+    expect((await request.get(`/ics/game/${SERIES}/${id}.ics`)).status()).toBe(404);
     expect(Object.keys(await stats(request)).filter((key) => key.includes(String(id)))).toEqual([]);
   });
 

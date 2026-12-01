@@ -10,6 +10,7 @@ import { getParam, setParam, setTitle, visibleLimit } from "../router";
 import { lang, t } from "../store";
 import { awaitData, emptyState, formBadges, gameList, gameStatusTag, kitSwatches, logo, matchupStats, scoreOutcome } from "../templates";
 import { AppElement } from "./base";
+import "./calendar-feed";
 import "./copy-button";
 import "./venue-map";
 
@@ -128,6 +129,8 @@ export class MatchPage extends AppElement {
       </section>
       ${matchupStats(game, games)}
       ${this.opponentComparison(game, games)}
+      <calendar-feed .path=${`/ics/game/${series.id}/${game.id}.ics`}
+        .feedName=${`${game.home.team} – ${game.away.team}`} .description=${t("calendarTextGame")}></calendar-feed>
     `;
   }
 

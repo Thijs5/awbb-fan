@@ -33,6 +33,10 @@ The first backend was a Cloudflare Worker. It worked, but:
   - an **upstream budget** (default 60 calls/minute) so a scraper hitting our
     API with random ids cannot turn us into a load generator for awbb.be;
   - every upstream call is logged (`upstream_log` table) to keep an eye on it.
+- Individual game feeds use `/ics/game/{seriesId}/{id}.ics`. The series ID
+  identifies the cached games list used by the match page. The calendar handler
+  finds the game in that list and publishes it with the same event UID as the
+  other feeds.
 - Club logos stay prebuilt static WebP files (`public/logos`); unknown ones go
   through `/img/*`, which resizes with GD and caches the result in SQLite.
 - **Docker** for development, tests and deployment:

@@ -109,6 +109,52 @@ test.describe("match page", () => {
     await expect(page.getByTestId("scoreboard")).toBeVisible();
   });
 
+  test("subscribing to an individual match", async ({ page, context }, info) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await page.goto(`/match/${SERIES}/${UPCOMING_GAME}`);
+    const card = page.locator(".calendar-card");
+    const subscribe = card.getByTestId("subscribe");
+    const apple = card.getByTestId("calendar-default");
+    const feed = `/ics/game/${SERIES}/${UPCOMING_GAME}.ics`;
+    const screenshotStyle = { animations: "disabled", style: ".topbar,.tabbar{visibility:hidden!important}" } as const;
+    await expect(subscribe).toHaveAttribute("aria-expanded", "false");
+    await expect(apple).toBeHidden();
+    await expect(page.locator("match-page .page > calendar-feed:last-child")).toBeVisible();
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    await shot(page, info, "45d-match-calendar", { fullPage: false });
+
+    await subscribe.click();
+    await expect(page).toHaveURL(/\?calendar=open$/);
+    await expect(apple).toBeVisible();
+    const url = new URL(feed + "?lang=fr", page.url()).href;
+    const webcal = url.replace(/^https?:/, "webcal:");
+    await expect(apple).toHaveAttribute("href", webcal);
+    const google = card.getByRole("link", { name: "Google Agenda" });
+    expect(new URL((await google.getAttribute("href"))!).searchParams.get("cid")).toBe(webcal);
+    const outlook = new URL((await card.getByRole("link", { name: "Outlook", exact: true }).getAttribute("href"))!);
+    expect(outlook.searchParams.get("url")).toBe(webcal);
+    expect(outlook.searchParams.get("name")).toBe("RBC Auderghem – RBC Éclair B");
+    for (const icon of await card.locator(".calendar-provider img").all()) {
+      await expect(icon).toHaveJSProperty("naturalWidth", 60);
+    }
+    if (isDesktop(info)) {
+      await card.scrollIntoViewIfNeeded();
+      await google.hover();
+      await expect(google.locator("span").first()).toHaveCSS("text-decoration-line", "underline");
+    }
+    await card.screenshot({ ...screenshotStyle, path: `e2e/screenshots/${info.project.name}/45e-match-calendar-providers.png` });
+
+    await card.getByTestId("copy-link").click();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(url);
+    await apple.press("Escape");
+    await expect(apple).toBeHidden();
+    await expect(subscribe).toBeFocused();
+    await chooseLanguage(page, "EN");
+    await expect(card).toContainText("Subscribe to this game");
+    await subscribe.click();
+    await expect(apple).toHaveAttribute("href", webcal.replace("lang=fr", "lang=en"));
+  });
+
   test("upcoming match: kits, venue, head to head", async ({ page }, info) => {
     await page.goto(`/match/${SERIES}/${UPCOMING_GAME}`);
     const board = page.getByTestId("scoreboard");
@@ -245,7 +291,7 @@ test.describe("match page", () => {
 
     await copy.click();
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("BW111037");
-    const feedback = page.locator("copy-button").getByRole("status");
+    const feedback = gameNumber.getByRole("status");
     await expect(feedback).toHaveText("Numéro de match copié");
     await expect(copy.locator("svg")).toHaveCSS("animation-name", "copy-check-in");
     await expect(copy.locator("svg rect")).toHaveCount(0);
@@ -330,6 +376,7 @@ test.describe("match page", () => {
   test("unknown game in a known series", async ({ page }) => {
     await page.goto(`/match/${SERIES}/1`);
     await expect(page.getByText("Page introuvable.")).toBeVisible();
+    await expect(page.getByTestId("subscribe")).toHaveCount(0);
   });
 });
 

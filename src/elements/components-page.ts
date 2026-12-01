@@ -134,6 +134,8 @@ export class ComponentsPage extends AppElement {
       ${section("calendar", t("componentCalendars"), html`
         <calendar-feed .path=${`/ics/series/${seriesId}.ics`} .note=${t("calendarTextSeries")}></calendar-feed>
         <calendar-feed .optionsParam=${"clubCalendar"} .path=${`/ics/club/${auderghem.id}.ics`}></calendar-feed>
+        <calendar-feed .optionsParam=${"gameCalendar"} .path=${`/ics/game/${seriesId}/${games[1].id}.ics`}
+          .feedName=${`${games[1].home.team} – ${games[1].away.team}`} .description=${t("calendarTextGame")}></calendar-feed>
       `)}
       ${section("states", t("componentStates"), html`
         ${offlineNote(Date.parse("2026-11-30T09:00:00Z"))}

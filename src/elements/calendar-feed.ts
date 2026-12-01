@@ -12,12 +12,14 @@ export class CalendarFeed extends AppElement {
   static properties = {
     path: { type: String },
     feedName: { type: String },
+    description: { type: String },
     note: { type: String },
     optionsParam: { type: String },
   };
 
   path = "";
   feedName = "AWBB";
+  description: string | null = null;
   note: string | null = null;
   optionsParam = "calendar";
   private readonly optionsId = `calendar-options-${++CalendarFeed.nextId}`;
@@ -51,7 +53,7 @@ export class CalendarFeed extends AppElement {
       <div class="calendar-icon" aria-hidden="true">${icons.calendar()}</div>
       <div class="calendar-body">
         <h2>${t("calendarTitle")}</h2>
-        <p>${t("calendarText")} ${this.note ?? nothing}</p>
+        <p>${this.description ?? t("calendarText")} ${this.note ?? nothing}</p>
         <div class="calendar-actions">
           <button type="button" class="button button-primary calendar-toggle" aria-expanded=${expanded}
             aria-controls=${this.optionsId} @click=${() => setParam(this.optionsParam, expanded ? null : "open")} data-testid="subscribe">

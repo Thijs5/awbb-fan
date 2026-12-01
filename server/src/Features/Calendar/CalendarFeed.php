@@ -9,7 +9,7 @@ use AwbbFan\Http\Request;
 use AwbbFan\Http\Response;
 
 /**
- * GET /ics/club/{id}.ics, /ics/team/{id}.ics, /ics/series/{id}.ics
+ * GET /ics/club/{id}.ics, /ics/team/{id}.ics, /ics/series/{id}.ics, /ics/game/{seriesId}/{id}.ics
  * Query: lang=fr|nl|en, season=<id>, teams=<id,id> (club feeds only).
  */
 final class CalendarFeed
@@ -27,16 +27,26 @@ final class CalendarFeed
         $standings = [];
         $pool = null;
 
-        if ($this->kind === 'series') {
-            $series = $this->awbb->series($id);
+        if ($this->kind === 'series' || $this->kind === 'game') {
+            $seriesId = $this->kind === 'game' ? $request->int('seriesId') : $id;
+            $series = $this->awbb->series($seriesId);
             if (!$series) {
                 return Response::text('Not found', 404);
             }
-            $games = $this->awbb->seriesGames($id);
-            foreach ($series['hasRanking'] ? $this->awbb->standings($id, $games) : [] as $row) {
+            $games = $this->awbb->seriesGames($seriesId);
+            $name = "{$series['name']} ({$series['organization']})";
+            if ($this->kind === 'game') {
+                $game = array_find($games, fn ($g) => $g['id'] === $id);
+                if (!$game) {
+                    return Response::text('Not found', 404);
+                }
+                $name = "{$game['home']['team']} – {$game['away']['team']}";
+                $pool = $games;
+                $games = [$game];
+            }
+            foreach ($series['hasRanking'] ? $this->awbb->standings($seriesId, $pool ?? $games) : [] as $row) {
                 $standings[$row['teamId']] = $row;
             }
-            $name = "{$series['name']} ({$series['organization']})";
             $seriesById = [$series['id'] => $series];
         } else {
             $season = $this->awbb->seasonFrom($request);
