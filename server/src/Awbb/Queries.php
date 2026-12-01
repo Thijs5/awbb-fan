@@ -138,12 +138,15 @@ final class Queries
     }
 
     /** Series metadata, from the (cached) list of the current season when possible. */
-    public function series(int $id): ?array
+    public function series(int $id, bool $currentOnly = false): ?array
     {
         foreach ($this->seriesList($this->currentSeasonId()) as $s) {
             if ($s['id'] === $id) {
                 return $s;
             }
+        }
+        if ($currentOnly) {
+            return null;
         }
         // Older season or new series: ask for it directly (negative results cached too).
         $found = $this->cache->remember("serie/$id", self::DAY, function () use ($id): array {
@@ -186,9 +189,10 @@ final class Queries
     }
 
     /** Standings refresh as often as the series' games do. */
-    public function standings(int $seriesId, array $seriesGames): array
+    public function standings(int $seriesId, ?array $seriesGames = null): array
     {
-        $ttl = $seriesGames ? $this->gamesTtl($seriesGames) : 6 * self::HOUR;
+        $seriesGames ??= $this->cache->read("games/serie/$seriesId")['value'] ?? null;
+        $ttl = $seriesGames === null ? 30 * 60 : ($seriesGames ? $this->gamesTtl($seriesGames) : 6 * self::HOUR);
         return $this->cache->remember("ranking/$seriesId", max($ttl, 5 * 60), function () use ($seriesId): array {
             $rows = [];
             foreach (Mapper::elements($this->upstream->get('ranking/byMyLeague', ['serie_id' => $seriesId])) as $i => $r) {

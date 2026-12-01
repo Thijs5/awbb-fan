@@ -23,6 +23,13 @@ export { expect };
 
 export const isDesktop = (info: TestInfo) => info.project.name === "desktop";
 
+export const settingsTrigger = (page: Page) => page.locator(".topbar").getByTestId("settings-trigger");
+
+export async function chooseLanguage(page: Page, language: "FR" | "NL" | "EN") {
+  await settingsTrigger(page).click();
+  await page.locator(".topbar").getByRole("button", { name: language, exact: true }).click();
+}
+
 /** Saves a screenshot to e2e/screenshots/<project>/<name>.png for visual review. */
 export async function shot(page: Page, info: TestInfo, name: string, opts: { fullPage?: boolean } = {}) {
   // Content is ready when no loading spinner is left and fonts are in.

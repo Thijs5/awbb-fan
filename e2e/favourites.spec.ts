@@ -186,4 +186,38 @@ test.describe("quick search", () => {
     await page.getByRole("searchbox").fill("zzzz");
     await expect(page.getByText("Aucun club trouvé.")).toBeVisible();
   });
+
+  test("Escape and the header icon close search and restore focus", async ({ page }, info) => {
+    const origin = `/series/${SERIES}?view=results`;
+    await page.goto(origin);
+    const trigger = page.getByTestId("search-button");
+    await trigger.click();
+    const search = page.getByRole("searchbox");
+    await expect(search).toBeFocused();
+    await search.fill("runners");
+    await expect(trigger).toHaveAccessibleName("Fermer la recherche");
+    if (isDesktop(info)) await page.mouse.move(0, 0);
+    await expect(trigger).toHaveCSS("background-color", "rgba(23, 24, 27, 0.055)");
+    if (isDesktop(info)) {
+      await trigger.hover();
+      await expect(trigger).toHaveCSS("background-color", "rgba(23, 24, 27, 0.08)");
+      await shot(page, info, "52c-hover-close-search", { fullPage: false });
+    } else {
+      await shot(page, info, "52c-close-search", { fullPage: false });
+    }
+
+    await search.press("Escape");
+    await expect(page).toHaveURL(origin);
+    await expect(trigger).toBeFocused();
+    await trigger.press("Enter");
+    await expect(search).toBeFocused();
+    await trigger.click();
+    await expect(page).toHaveURL(origin);
+    await expect(trigger).toBeFocused();
+
+    await page.goto("/search");
+    await search.press("Escape");
+    await expect(page).toHaveURL("/");
+    await expect(trigger).toBeFocused();
+  });
 });

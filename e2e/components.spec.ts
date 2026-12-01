@@ -1,5 +1,5 @@
 import { mkdirSync } from "node:fs";
-import { expect, isDesktop, test } from "./helpers";
+import { chooseLanguage, expect, isDesktop, test } from "./helpers";
 
 test("the component gallery uses interactive examples and the app theme", async ({ page, context }, info) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
@@ -47,6 +47,7 @@ test("the component gallery uses interactive examples and the app theme", async 
   await expect(games.getByTestId("game")).toHaveCount(2);
   await games.getByRole("button").click();
   await expect(games.getByTestId("game")).toHaveCount(3);
+  await expect(games.getByTestId("game").nth(2).locator(".game-link")).toBeFocused();
   await games.screenshot({ ...sectionShot, path: `${shots}/71-component-game-cards.png` });
 
   const copy = gallery.getByTestId("copy-link");
@@ -66,7 +67,8 @@ test("the component gallery uses interactive examples and the app theme", async 
   await states.getByRole("button", { name: "Réessayer" }).click();
   await expect(states.getByTestId("component-retry-result")).toHaveText(/RBC Auderghem/);
 
-  await page.getByRole("button", { name: "Mode sombre" }).click();
+  await gallery.getByTestId("settings-trigger").click();
+  await gallery.getByRole("button", { name: "Sombre", exact: true }).click();
   await expect(page.locator("body")).toHaveCSS("background-color", "rgb(19, 20, 22)");
   await page.evaluate(() => scrollTo(0, 0));
   await page.screenshot({ path: `${shots}/72-component-gallery-dark.png`, animations: "disabled" });
@@ -74,4 +76,37 @@ test("the component gallery uses interactive examples and the app theme", async 
     ...sectionShot, path: `${shots}/74-component-compact-results-dark.png`,
   });
   expect(apiRequests).toEqual([]);
+});
+
+test("the component gallery shows compact and grouped team schedules", async ({ page }, info) => {
+  await page.goto("/components");
+  const schedule = page.getByRole("region", { name: "À venir", exact: true });
+  const fixtures = schedule.getByRole("list", { name: "À venir" });
+  await expect(fixtures.getByTestId("game")).toHaveCount(2);
+  const form = fixtures.getByTestId("game").first().getByRole("img", { name: /^Forme récente/ });
+  await expect(form.locator(".form-mark")).toHaveText(isDesktop(info) ? ["V", "V", "D", "V", "D"] : ["D", "V", "D"]);
+  const postponed = fixtures.getByTestId("game").last();
+  await expect(postponed.locator(".tag-warn")).toBeVisible();
+  await expect(postponed.locator("time")).toHaveCount(1);
+  await page.evaluate(() => document.fonts.ready);
+  const shots = `e2e/screenshots/${info.project.name}`;
+  mkdirSync(shots, { recursive: true });
+  await schedule.screenshot({
+    path: `${shots}/75-component-team-schedule.png`,
+    animations: "disabled",
+    style: ".topbar,.tabbar{visibility:hidden!important}",
+  });
+  await schedule.getByRole("button", { name: "Par date" }).click();
+  await expect(schedule.locator(".day-heading")).toHaveCount(2);
+  for (const [language, layout, compact, grouped] of [
+    ["NL", "Weergave van de kalender", "Compacte lijst", "Op datum"],
+    ["EN", "Schedule layout", "Compact list", "By date"],
+  ] as const) {
+    await chooseLanguage(page, language);
+    const control = page.getByRole("group", { name: layout });
+    await expect(control.getByRole("button", { name: compact })).toBeVisible();
+    await expect(control.getByRole("button", { name: grouped })).toHaveAttribute("aria-pressed", "true");
+    const fits = await control.evaluate((element) => element.scrollWidth <= element.clientWidth);
+    expect(fits).toBe(true);
+  }
 });

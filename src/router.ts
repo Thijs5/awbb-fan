@@ -9,9 +9,10 @@ const current = () => location.pathname + location.search;
 export const route = new Store<string>(current());
 addEventListener("popstate", () => route.set(current()));
 
-export function navigate(to: string) {
+export function navigate(to: string, { state = null, replace = false }: { state?: object | null; replace?: boolean } = {}) {
   if (to === current()) return;
-  history.pushState(null, "", to);
+  if (replace) history.replaceState(state, "", to);
+  else history.pushState(state, "", to);
   scrollTo(0, 0);
   route.set(current());
 }
@@ -26,19 +27,23 @@ export function setParam(name: string, value: string | null) {
   if (value === null || value === "") p.delete(name);
   else p.set(name, value);
   const qs = p.toString();
-  history.replaceState(null, "", location.pathname + (qs ? "?" + qs : ""));
+  history.replaceState(null, "", location.pathname + (qs ? "?" + qs : "") + location.hash);
   route.set(current());
+}
+
+export function isPlainClick(event: MouseEvent) {
+  return !event.defaultPrevented && event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
 }
 
 /** Turns same-origin <a> clicks inside `root` into client-side navigation. */
 export function interceptLinks(root: HTMLElement) {
   root.addEventListener("click", (e) => {
-    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    if (!isPlainClick(e)) return;
     const a = (e.target as Element).closest?.("a");
     if (!a || a.target || a.hasAttribute("download")) return;
     const url = new URL(a.href, location.href);
     const path = appRelativePath(url.pathname);
-    if (url.origin !== location.origin || path === null || /^\/(ics|api|img|logos)\//.test(path)) return;
+    if (url.origin !== location.origin || url.hash || path === null || /^\/(ics|api|img|logos)\//.test(path)) return;
     e.preventDefault();
     navigate(url.pathname + url.search);
   });

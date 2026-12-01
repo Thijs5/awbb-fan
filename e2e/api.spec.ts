@@ -123,6 +123,9 @@ test.describe("upstream calls to awbb.be", () => {
     for (let i = 0; i < 5; i++) {
       expect((await request.get("/api/series/6291")).ok()).toBeTruthy();
       expect((await request.get("/ics/series/6291.ics?lang=nl")).ok()).toBeTruthy();
+      const form = await request.get("/api/series/6291/form");
+      expect(form.ok()).toBeTruthy();
+      expect((await form.json())[51626]).toEqual(["W", "L", "L", "L", "L"]);
     }
     const after = await stats(request);
     expect(after[key]).toBe(before[key]);
@@ -137,6 +140,13 @@ test.describe("upstream calls to awbb.be", () => {
     // (other tests run in parallel, so only look at calls for these ids)
     const keys = Object.keys(await stats(request));
     for (const id of ids) expect(keys.filter((k) => k.includes(`club_id=${id}&`))).toEqual([]);
+  });
+
+  test("unknown series never trigger an upstream lookup for form", async ({ request }) => {
+    test.skip(!process.env.FIXTURE_URL, "needs the fixture server");
+    const id = 99999998;
+    expect((await request.get(`/api/series/${id}/form`)).status()).toBe(404);
+    expect(Object.keys(await stats(request)).filter((key) => key.includes(String(id)))).toEqual([]);
   });
 
   test("the series list is fetched once per season", async ({ request }) => {

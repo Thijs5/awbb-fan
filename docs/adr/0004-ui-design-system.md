@@ -14,7 +14,7 @@ and behavior could drift across pages and themes.
 Use the existing Lit UI as the app’s design system. Theme colors, typography,
 spacing, and other shared values live in `src/tokens.css`. Component and layout
 styles live in `src/styles.css`. Reusable markup lives in `src/templates.ts`
-and related feature templates, such as `src/team-results.ts`. Use a shared Lit
+and related feature templates, such as `src/team-games.ts`. Use a shared Lit
 element when a component owns state or behavior, as `calendar-feed` does.
 
 Before building a UI, open the gallery at `/components` and look for a matching
@@ -24,10 +24,21 @@ existing defaults intact. Create a separate component when the interaction or
 semantics differ enough that an extension would complicate the existing one.
 Keep page-specific compositions in their feature.
 
+Use a neutral fill or border to indicate selected buttons. Use the soft accent
+fill for content highlights.
+
 Build gallery examples with the same templates and elements that pages use.
 The gallery loads on demand with fixed sample data and uses the app’s theme and
 language controls. Add or update its examples when shared components change,
 and verify phone and desktop layouts, including hover and focus behavior.
+
+For a changed control, capture its resting and active states at 390px and on
+desktop. Include the open state for disclosures, the selected choice, and
+desktop hover and keyboard focus. Review the rendered screenshots alongside
+the surrounding controls. Check that icons, type, borders and spacing belong
+with their neighbours, that translated labels fit, and that open panels stay
+inside the viewport. Update the implementation and recapture any state that
+fails this review.
 
 ## Where to look
 
@@ -35,7 +46,8 @@ and verify phone and desktop layouts, including hover and focus behavior.
 | --- | --- |
 | Palette, type, spacing | `src/tokens.css` |
 | Logos, icons, search, filters, tabs, rows, and common states | `src/templates.ts` |
-| Match cards, results, and standings | `src/templates.ts`, `src/team-results.ts` |
+| Match cards, results, and standings | `src/templates.ts`, `src/team-games.ts` |
 | Calendar subscriptions and copy feedback | `src/elements/calendar-feed.ts` |
+| Language and appearance settings | `src/elements/settings-picker.ts` |
 | Match scoreboard and favourite-club switcher | `src/elements/match-page.ts`, `src/elements/home-page.ts` |
 | Interactive examples | `src/elements/components-page.ts` |

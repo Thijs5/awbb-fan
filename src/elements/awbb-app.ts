@@ -1,11 +1,10 @@
 import { appPath, appRelativePath } from "../paths";
-import { html, type TemplateResult } from "lit";
+import { html, nothing, type TemplateResult } from "lit";
 import { until } from "lit/directives/until.js";
-import { LANGS } from "../i18n";
-import { interceptLinks, setTitle } from "../router";
-import { favourites, lang, setLang, t, Watch } from "../store";
-import { awaitData, icons } from "../templates";
-import { theme, toggleTheme } from "../theme";
+import { interceptLinks, isPlainClick, navigate, setTitle } from "../router";
+import { favourites, t, Watch } from "../store";
+import { appNotice, awaitData, icons } from "../templates";
+import { appUpdate, dismissInstallHint, installApp, installHint } from "../pwa";
 import { AppElement } from "./base";
 import "./club-logo";
 import "./club-page";
@@ -16,18 +15,55 @@ import "./team-page";
 import "./match-page";
 import "./home-page";
 import "./search-page";
+import "./settings-picker";
 
 export class AwbbApp extends AppElement {
   private componentGallery?: Promise<TemplateResult>;
+  private renderedPath = location.pathname;
+  private restoreSearchFocus = false;
 
   constructor() {
     super();
-    new Watch(this, [theme]);
+    new Watch(this, [appUpdate, installHint]);
   }
 
   connectedCallback() {
     super.connectedCallback();
     interceptLinks(this);
+    document.addEventListener("keydown", this.onSearchEscape);
+  }
+
+  disconnectedCallback() {
+    document.removeEventListener("keydown", this.onSearchEscape);
+    super.disconnectedCallback();
+  }
+
+  protected updated() {
+    if (location.pathname === this.renderedPath) return;
+    this.renderedPath = location.pathname;
+    const target = this.restoreSearchFocus ? ".search-button" : "main";
+    this.restoreSearchFocus = false;
+    this.querySelector<HTMLElement>(target)?.focus({ preventScroll: true });
+  }
+
+  private onSearchEscape = (event: KeyboardEvent) => {
+    if (event.key !== "Escape" || event.defaultPrevented || event.isComposing || location.pathname !== appPath("/search")) return;
+    event.preventDefault();
+    this.closeSearch();
+  };
+
+  private onSearchClick(event: MouseEvent) {
+    if (!isPlainClick(event)) return;
+    event.preventDefault();
+    if (location.pathname === appPath("/search")) this.closeSearch();
+    else navigate(appPath("/search"), { state: { openedSearch: true } });
+  }
+
+  private closeSearch() {
+    if (this.restoreSearchFocus) return;
+    this.restoreSearchFocus = true;
+    if (history.state?.openedSearch) history.back();
+    else navigate(appPath("/"), { replace: true });
   }
 
   private page() {
@@ -67,37 +103,42 @@ export class AwbbApp extends AppElement {
       { key: "clubs", href: "/clubs", label: t("clubs"), icon: icons.clubs() },
       { key: "competitions", href: "/competitions", label: t("competitions"), icon: icons.trophy() },
     ];
-    const current = lang.get();
-    const dark = theme.get() === "dark";
+    const install = installHint.get();
+    const update = appUpdate.get();
+    const searching = section === "search";
+    const searchLabel = t(searching ? "closeSearch" : "search");
     const navLink = (n: (typeof nav)[number], withIcon: boolean) =>
       html`<a href=${appPath(n.href)} class=${section === n.key ? "is-active" : ""} aria-current=${section === n.key ? "page" : "false"}
         >${withIcon ? n.icon : ""}${withIcon ? html`<span>${n.label}</span>` : n.label}</a
       >`;
 
     return html`
+      <a class="skip-link" href="#main">${t("skipMain")}</a>
       <header class="topbar">
         <div class="topbar-inner">
           <a href=${appPath("/")} class="brand" aria-label="AWBB"
             ><img class="brand-logo" src=${appPath("/brand/awbb-standard.webp")} alt="" width="63" height="34" /></a
           >
           <nav class="topnav" aria-label="Navigation">${nav.map((n) => navLink(n, false))}</nav>
-          <a href=${appPath("/search")} class=${"search-button" + (section === "search" ? " is-active" : "")} aria-current=${section === "search" ? "page" : "false"} aria-label=${t("search")} title=${t("search")} data-testid="search-button"
-            >${icons.search()}</a
-          >
-          <button type="button" class="theme-button" aria-label=${t("darkMode")} aria-pressed=${dark}
-            title=${t(dark ? "switchToLight" : "switchToDark")} @click=${toggleTheme}>
-            ${dark ? icons.sun() : icons.moon()}
-          </button>
-          <div class="lang" role="group" aria-label=${t("language")}>
-            ${LANGS.map(
-              (l) => html`<button class=${l === current ? "is-active" : ""} aria-pressed=${l === current ? "true" : "false"} @click=${() => setLang(l)}>
-                ${l.toUpperCase()}
-              </button>`,
-            )}
+          <div class="topbar-actions">
+            <a href=${appPath(searching ? "/" : "/search")} class=${"search-button" + (searching ? " is-active" : "")}
+              aria-label=${searchLabel} title=${searchLabel} data-testid="search-button" @click=${this.onSearchClick}
+              >${searching ? icons.close() : icons.search()}</a
+            >
+            <settings-picker></settings-picker>
           </div>
         </div>
       </header>
-      <main id="main">${el}</main>
+      <main id="main" tabindex="-1">
+        ${update || install ? html`<div class="app-notices">
+          ${update ? appNotice(t("appUpdate"), html`<button class="button" type="button" @click=${() => location.reload()}>${t("reload")}</button>`) : nothing}
+          ${install ? appNotice(t("installTitle"), html`
+            ${install === "native" ? html`<button class="button" type="button" @click=${installApp}>${t("install")}</button>` : nothing}
+            <button type="button" class="link-button" @click=${dismissInstallHint}>${t("dismiss")}</button>
+          `, install === "ios" ? t("installIos") : undefined) : nothing}
+        </div>` : nothing}
+        ${el}
+      </main>
       <footer class="footer"><p>${t("footer")}</p></footer>
       <nav class="tabbar" aria-label="Navigation">${nav.map((n) => navLink(n, true))}</nav>
     `;

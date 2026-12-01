@@ -12,6 +12,7 @@ use AwbbFan\Features\Logos\ServeLogo;
 use AwbbFan\Features\Meta\ShowMeta;
 use AwbbFan\Features\Series\ListSeries;
 use AwbbFan\Features\Series\ShowSeries;
+use AwbbFan\Features\Series\ShowForm;
 use AwbbFan\Features\Teams\ShowTeam;
 use AwbbFan\Http\Request;
 use AwbbFan\Http\Response;
@@ -35,6 +36,7 @@ $router = (new Router())
     ->get('/api/teams/{id}', new ShowTeam($awbb))
     ->get('/api/series', new ListSeries($awbb))
     ->get('/api/series/{id}', new ShowSeries($awbb))
+    ->get('/api/series/{id}/form', new ShowForm($awbb))
     ->get('/ics/club/{id}.ics', new CalendarFeed($awbb, 'club'))
     ->get('/ics/team/{id}.ics', new CalendarFeed($awbb, 'team'))
     ->get('/ics/series/{id}.ics', new CalendarFeed($awbb, 'series'))

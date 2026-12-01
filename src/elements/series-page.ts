@@ -38,6 +38,14 @@ export class SeriesPage extends AppElement {
     options.push({ value: "upcoming", label: t("upcoming"), count: upcoming.length });
     const view = (options.find((o) => o.value === getParam("view")) ?? options[0]).value;
     const more = () => (this.limit += PAGE);
+    const panel = view === "standings"
+      ? standingsTable(standings, focus)
+      : html`
+          ${view === "upcoming" && upcoming.length && standings.some((row) => row.form.length) ? html`<p class="form-note muted small">${t("formRecent")}</p>` : ""}
+          ${gameList({ games: view === "upcoming" ? upcoming : results, focus, pool: games, order: view === "upcoming" ? "asc" : "desc",
+            empty: t(view === "upcoming" ? "noUpcoming" : "noResults"), showSeries: false, timeColumn: view === "upcoming",
+            standings: view === "upcoming" ? standings : undefined, limit: this.limit, onMore: more })}
+        `;
 
     return html`
       <header class="series-head">
@@ -46,17 +54,10 @@ export class SeriesPage extends AppElement {
         </p>
         <h1>${series.name}</h1>
       </header>
-      ${segmented<View>(series.name, view, options, (v) => {
+      ${segmented<View>("series-views", series.name, view, options, (v) => {
         this.limit = PAGE;
         setParam("view", v);
-      })}
-      ${view === "standings" ? standingsTable(standings, focus) : ""}
-      ${view === "results"
-        ? gameList({ games: results, focus, pool: games, order: "desc", empty: t("noResults"), showSeries: false, timeColumn: false, limit: this.limit, onMore: more })
-        : ""}
-      ${view === "upcoming"
-        ? gameList({ games: upcoming, focus, pool: games, order: "asc", empty: t("noUpcoming"), showSeries: false, limit: this.limit, onMore: more })
-        : ""}
+      }, panel)}
       <calendar-feed .path=${`/ics/series/${series.id}.ics`} .feedName=${series.name} .note=${t("calendarTextSeries")}></calendar-feed>
     `;
   }

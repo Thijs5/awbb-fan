@@ -81,6 +81,7 @@ jobs:
             exit 1
           fi
           mv index.html "$RUNNER_TEMP/awbb-index.html"
+          mv sw.js "$RUNNER_TEMP/awbb-sw.js"
           lftp --env-password -u "$FTP_USERNAME" "ftp://$FTP_HOST:$FTP_PORT" <<LFTP
           set cmd:fail-exit yes
           set ftp:ssl-force yes
@@ -92,6 +93,7 @@ jobs:
           cd "$FTP_PATH"
           mirror --reverse --parallel=4 . .
           put "$RUNNER_TEMP/awbb-index.html" -o index.html
+          put "$RUNNER_TEMP/awbb-sw.js" -o sw.js
           bye
           LFTP
 

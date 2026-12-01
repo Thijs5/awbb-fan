@@ -3,7 +3,7 @@ import type { Club } from "../../shared/types";
 import { Data, api } from "../data";
 import { getParam, setParam, setTitle } from "../router";
 import { favourites, t } from "../store";
-import { awaitData, chips, clubRowLink, emptyState, icons, normalize, searchField } from "../templates";
+import { awaitData, chips, clubRowLink, emptyState, filterCount, icons, normalize, searchField } from "../templates";
 import { AppElement } from "./base";
 
 const LIMIT = 60;
@@ -46,6 +46,7 @@ export class ClubsPage extends AppElement {
       ${chips<string>(t("clubs"), league, [{ value: null, label: t("allProvinces") }, ...leagues.map((p) => ({ value: p, label: p }))], (v) =>
         setParam("league", v),
       )}
+      ${filterCount(matches.length)}
       ${favs.length && !q && !league ? html`<ul class="list list-fav" data-testid="fav-list">${favs.map((c) => clubRow(c, true))}</ul>` : nothing}
       ${matches.length
         ? html`<ul class="list" data-testid="club-list">${matches.slice(0, q ? 200 : LIMIT).map((c) => clubRow(c, favIds.includes(c.id)))}</ul>`

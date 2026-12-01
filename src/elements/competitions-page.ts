@@ -3,7 +3,7 @@ import type { Series } from "../../shared/types";
 import { Data, api } from "../data";
 import { getParam, setParam, setTitle } from "../router";
 import { t } from "../store";
-import { awaitData, chips, emptyState, linkedRow, normalize, searchField } from "../templates";
+import { awaitData, chips, emptyState, filterCount, linkedRow, normalize, searchField } from "../templates";
 import { AppElement } from "./base";
 
 const ORG_ORDER = ["National", "AWBB", "Bxl-BW", "Hainaut", "Liège", "Luxembourg", "Namur"];
@@ -52,6 +52,7 @@ export class CompetitionsPage extends AppElement {
       ${chips<string>(t("competitions"), org, [{ value: null, label: t("allProvinces") }, ...orgs.map((o) => ({ value: o, label: o }))], (v) =>
         setParam("org", v),
       )}
+      ${filterCount(groups.reduce((sum, group) => sum + group.items.length, 0))}
       ${groups.length === 0 ? emptyState(t("noSeries")) : ""}
       ${groups.map(
         (g) => html`<section class="group">

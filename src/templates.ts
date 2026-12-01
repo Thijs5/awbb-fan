@@ -3,11 +3,12 @@ import { appPath } from "./paths";
 
 import { html, nothing, svg, type TemplateResult } from "lit";
 import { ifDefined } from "lit/directives/if-defined.js";
-import type { Club, Game, Side, Standing } from "../shared/types";
+import type { Club, FormByTeam, Game, Side, Standing } from "../shared/types";
 import type { Loadable } from "./data";
 import { parseColours } from "../shared/colors";
-import { isFlagged, mapsUrl, previousMeeting } from "../shared/games";
+import { isFlagged, previousMeeting } from "../shared/games";
 import { belgianToday, dayHeading, shortDate } from "./format";
+import { LOCALES } from "./i18n";
 import { kitColourLabel } from "./kit-colours";
 import { lang, t } from "./store";
 
@@ -35,8 +36,12 @@ export const icons = {
   chevron: () =>
     html`<svg class="chevron" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m9 6 6 6-6 6" /></svg>`,
   search: () => svgIcon(svg`<circle cx="11" cy="11" r="6.5" /><path d="m16 16 4 4" />`, 18),
+  close: () => svgIcon(svg`<path d="m6 6 12 12M18 6 6 18" />`, 18),
+  settings: () => svgIcon(svg`<path d="M10 3h4l.7 2.8 2 .9 2.5-1.3 2 3.5-2.1 2v2.2l2.1 2-2 3.5-2.5-1.3-2 .9-.7 2.8h-4l-.7-2.8-2-.9-2.5 1.3-2-3.5 2.1-2v-2.2l-2.1-2 2-3.5 2.5 1.3 2-.9z" /><circle cx="12" cy="12" r="3" />`, 20),
   sun: () => svgIcon(svg`<circle cx="12" cy="12" r="4" /><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5" />`, 18),
   moon: () => svgIcon(svg`<path d="M20.5 15.3A9 9 0 0 1 8.7 3.5a9 9 0 1 0 11.8 11.8z" />`, 18),
+  contrast: () => svgIcon(svg`<circle cx="12" cy="12" r="8" /><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor" stroke="none" />`, 18),
+  check: () => svgIcon(svg`<path d="m5 12 4 4L19 6" />`, 16),
   calendar: () => svgIcon(svg`<rect x="3.5" y="5" width="17" height="15.5" rx="2.5" /><path d="M3.5 10h17M8 3v4M16 3v4" />`),
   ball: () =>
     html`<svg viewBox="0 0 32 32" width="26" height="26" aria-hidden="true" class="ball">
@@ -100,6 +105,20 @@ export function favouriteAction(active: boolean, toggle: () => void, kind: "club
 
 // ---------- loading / error ----------
 
+export function appNotice(text: string, actions?: TemplateResult, detail?: string) {
+  return html`<div class="app-notice">
+    <div role="status">${detail ? html`<strong>${text}</strong><p>${detail}</p>` : text}</div>
+    ${actions ? html`<div class="app-notice-actions">${actions}</div>` : nothing}
+  </div>`;
+}
+
+export function offlineNote(updatedAt?: number) {
+  const date = updatedAt === undefined ? undefined : new Intl.DateTimeFormat(LOCALES[lang.get()], {
+    dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Brussels",
+  }).format(updatedAt);
+  return appNotice(date ? t("offlineUpdated", { date }) : t("offline"));
+}
+
 export function awaitData<T>(data: Loadable<T>, ready: (d: T) => unknown) {
   if (data.state === "loading") {
     return html`<div class="state" role="status" aria-live="polite"><span class="spinner" aria-hidden="true"></span><span>${t("loading")}</span></div>`;
@@ -112,7 +131,7 @@ export function awaitData<T>(data: Loadable<T>, ready: (d: T) => unknown) {
         : html`<button class="button" @click=${data.retry}>${t("retry")}</button>`}
     </div>`;
   }
-  return ready(data.data);
+  return html`${data.stale || !navigator.onLine ? offlineNote(data.updatedAt) : nothing}${ready(data.data)}`;
 }
 
 // ---------- segmented control & chips ----------
@@ -127,14 +146,48 @@ function filterChip(label: string, active: boolean, onClick: () => void) {
   return html`<button class=${active ? "chip is-active" : "chip"} aria-pressed=${active} @click=${onClick}>${label}</button>`;
 }
 
-export function segmented<T extends string>(label: string, value: T, options: Option<T>[], onChange: (v: T) => void) {
-  return html`<div class="segmented" role="tablist" aria-label=${label}>
+function moveTabFocus(event: KeyboardEvent) {
+  const list = event.currentTarget as HTMLElement;
+  const tabs = [...list.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
+  const index = tabs.findIndex((tab) => tab === event.target);
+  if (index < 0) return;
+  const next = {
+    ArrowLeft: tabs[(index - 1 + tabs.length) % tabs.length],
+    ArrowRight: tabs[(index + 1) % tabs.length],
+    Home: tabs[0],
+    End: tabs[tabs.length - 1],
+  }[event.key];
+  if (!next) return;
+  event.preventDefault();
+  tabs[index].tabIndex = -1;
+  next.tabIndex = 0;
+  next.focus();
+}
+
+function resetTabFocus(event: FocusEvent) {
+  const list = event.currentTarget as HTMLElement;
+  if (list.contains(event.relatedTarget as Node | null)) return;
+  for (const tab of list.querySelectorAll<HTMLButtonElement>('[role="tab"]')) {
+    tab.tabIndex = tab.getAttribute("aria-selected") === "true" ? 0 : -1;
+  }
+}
+
+export function segmented<T extends string>(id: string, label: string, value: T, options: Option<T>[], onChange: (v: T) => void, content: unknown) {
+  const tabId = (v: T) => `${id}-tab-${v}`;
+  const panelId = (v: T) => `${id}-panel-${v}`;
+  return html`<div class="segmented" role="tablist" aria-label=${label} @keydown=${moveTabFocus} @focusout=${resetTabFocus}>
     ${options.map(
-      (o) => html`<button role="tab" aria-selected=${o.value === value ? "true" : "false"} class=${o.value === value ? "is-active" : ""} @click=${() => onChange(o.value)}>
+      (o) => html`<button type="button" role="tab" id=${tabId(o.value)} aria-controls=${panelId(o.value)}
+        aria-selected=${o.value === value ? "true" : "false"} tabindex=${o.value === value ? 0 : -1}
+        class=${o.value === value ? "is-active" : ""} @click=${() => onChange(o.value)}>
         ${o.label}${o.count !== undefined ? html`<span class="count">${o.count}</span>` : nothing}
       </button>`,
     )}
-  </div>`;
+  </div>
+  ${options.map((o) => html`<section class="tab-panel" role="tabpanel" id=${panelId(o.value)}
+    aria-labelledby=${tabId(o.value)} tabindex="0" ?hidden=${o.value !== value}>
+    ${o.value === value ? content : nothing}
+  </section>`)}`;
 }
 
 export function chips<T>(label: string, value: T | null, options: Option<T | null>[], onChange: (v: T | null) => void) {
@@ -153,8 +206,16 @@ export function multiChips<T>(label: string, allLabel: string, selected: T[], op
 }
 
 export const emptyState = (message: string) => html`<p class="empty">${message}</p>`;
+export const filterCount = (count: number | null, hidden = false) =>
+  html`<p class=${hidden || count === null ? "visually-hidden" : "filter-count muted small"} role="status">${count === null ? nothing : t(count === 1 ? "oneFilterResult" : "filterResults", { n: String(count) })}</p>`;
+
 export const showMoreButton = (onMore: () => void) =>
-  html`<button class="button button-wide" @click=${onMore}>${t("showMore")}</button>`;
+  html`<button type="button" class="button button-wide" @click=${(event: MouseEvent) => {
+    const list = (event.currentTarget as HTMLElement).parentElement;
+    const firstNew = list?.querySelectorAll(".game-link").length ?? 0;
+    onMore();
+    requestAnimationFrame(() => list?.querySelectorAll<HTMLAnchorElement>(".game-link")[firstNew]?.focus());
+  }}>${t("showMore")}</button>`;
 
 export function searchField(value: string, placeholder: string, onInput: (v: string) => void) {
   return html`<label class="search">
@@ -189,7 +250,7 @@ export interface Focus {
 const isFocus = (side: Side, f: Focus) =>
   f.teamId ? side.teamId === f.teamId : side.clubId !== null && !!f.clubIds?.includes(side.clubId);
 
-export function matchLink(game: Game, label = `${game.home.team} – ${game.away.team}`) {
+export function matchLink(game: Game, label = `${game.home.team} – ${game.away.team} · ${dayHeading(game.date, lang.get(), { today: t("today"), tomorrow: t("tomorrow") })}`) {
   return html`<a class="game-link" href=${appPath(`/match/${game.seriesId}/${game.id}`)} aria-label=${label}></a>`;
 }
 
@@ -205,9 +266,9 @@ export function scoreOutcome(score: number | null, opposingScore: number | null)
   return html`<span class="score-outcome outcome-${outcome}">${t(outcome)}</span>`;
 }
 
-function teamLine(side: Side, other: Side, played: boolean, ours: boolean, showOutcomes: boolean) {
+function teamLine(side: Side, other: Side, played: boolean, ours: boolean, showOutcomes: boolean, form?: Standing["form"]) {
   const won = played && side.score !== null && other.score !== null && side.score > other.score;
-  return html`<div class=${"team-line" + (won ? " is-winner" : "") + (ours ? " is-ours" : "")}>
+  return html`<div class=${"team-line" + (won ? " is-winner" : "") + (ours ? " is-ours" : "") + (form?.length ? " has-form" : "")}>
     ${logo(side.clubId, side.logo, side.club || side.team, 22)}
     <span class="team-name"
       ><a href=${appPath(`/team/${side.teamId}`)} class="team-link">${side.team}</a>${side.forfeit
@@ -216,6 +277,7 @@ function teamLine(side: Side, other: Side, played: boolean, ours: boolean, showO
     >
     ${showOutcomes && played && !side.forfeit && !other.forfeit ? scoreOutcome(side.score, other.score) : nothing}
     ${played ? html`<span class="score">${side.score ?? "–"}</span>` : nothing}
+    ${fixtureForm(form)}
   </div>`;
 }
 
@@ -228,47 +290,46 @@ export function resultBadge(game: Game, focus: Focus) {
   return html`<span class=${"result " + (won ? "result-win" : "result-loss")} title=${won ? t("won") : t("lost")}>${won ? t("resultWin") : t("resultLoss")}</span>`;
 }
 
-/** "Précédent 24/10 : 40–47", scores in this card's home/away order. */
-function previousLine(game: Game, prev: Game | null) {
+export function previousScore(prev: Game | null, firstTeamId: number) {
   if (!prev) return nothing;
-  const sameOrder = prev.home.teamId === game.home.teamId;
-  const a = sameOrder ? prev.home.score : prev.away.score;
-  const b = sameOrder ? prev.away.score : prev.home.score;
-  return html`<div class="game-prev" data-testid="previous-meeting">
-    ${t("previous")} ${shortDate(prev.date, lang.get())} · <span class="game-prev-score">${a}–${b}</span>
-  </div>`;
+  const { home, away } = prev;
+  if (home.score === null || away.score === null) return nothing;
+  const [winner, loser] = home.score >= away.score ? [home, away] : [away, home];
+  const outcome = home.score === away.score ? t("draw") : t("previousWinner", { team: winner.team });
+  const first = home.teamId === firstTeamId ? home : away;
+  const second = first === home ? away : home;
+  const label = `${t("previous")} ${shortDate(prev.date, lang.get())} · ${outcome} ${winner.score}–${loser.score}`;
+  return html`<span class="game-prev" data-testid="previous-meeting" role="img" aria-label=${label} title=${label}>
+    <span>${t("previousShort")}</span><strong>${first.score}–${second.score}</strong>
+  </span>`;
 }
 
 export function gameCard(
   game: Game,
-  opts: { focus?: Focus; showSeries?: boolean; timeColumn?: boolean; showOutcomes?: boolean; prev?: Game | null } = {},
+  opts: { focus?: Focus; showSeries?: boolean; timeColumn?: boolean; showOutcomes?: boolean; prev?: Game | null;
+    formByTeam?: FormByTeam; opponentsOnly?: boolean } = {},
 ) {
-  const { focus = {}, showSeries = true, timeColumn = true, showOutcomes = false, prev = null } = opts;
+  const { focus = {}, showSeries = true, timeColumn = true, showOutcomes = false, prev = null, formByTeam, opponentsOnly = false } = opts;
   const played = game.status === "played";
   const flagged = isFlagged(game);
   const showLead = timeColumn && !(played && showOutcomes);
-  const venue = [game.venue.name, game.venue.city].filter(Boolean).join(", ");
-  const maps = mapsUrl(game);
   const lead = flagged
     ? gameStatusTag(game)
     : played
       ? resultBadge(game, focus)
       : (game.time ?? "–");
+  const line = (side: Side, other: Side) => {
+    const ours = isFocus(side, focus);
+    const form = played || (opponentsOnly && ours) ? undefined : formByTeam?.[side.teamId];
+    return teamLine(side, other, played, ours, showOutcomes, form);
+  };
   return html`<article class=${"game" + (flagged ? " is-flagged" : "") + (showLead ? "" : " no-lead") + (showOutcomes ? " game-outcomes" : "")} data-testid="game">
     ${matchLink(game)}
-    ${showLead ? html`<div class="game-time">${lead}</div>` : nothing}
+    ${showLead ? html`<div class="game-time">${lead}${played ? nothing : previousScore(prev, game.home.teamId)}</div>` : nothing}
     <div class="game-teams">
-      ${teamLine(game.home, game.away, played, isFocus(game.home, focus), showOutcomes)}
-      ${teamLine(game.away, game.home, played, isFocus(game.away, focus), showOutcomes)}
-      <div class="game-meta">
-        ${showSeries ? html`<a class="game-series" href=${appPath(`/series/${game.seriesId}`)}>${game.seriesShort}</a>` : nothing}
-        ${venue
-          ? maps
-            ? html`<a class="game-venue" href=${maps} target="_blank" rel="noopener">${venue}</a>`
-            : html`<span class="game-venue">${venue}</span>`
-          : nothing}
-      </div>
-      ${previousLine(game, prev)}
+      ${line(game.home, game.away)}
+      ${line(game.away, game.home)}
+      ${showSeries ? html`<div class="game-meta"><a class="game-series" href=${appPath(`/series/${game.seriesId}`)}>${game.seriesShort}</a></div>` : nothing}
     </div>
   </article>`;
 }
@@ -285,13 +346,16 @@ export function gameList(opts: {
   showOutcomes?: boolean;
   /** Games to look for previous meetings in (defaults to `games`). */
   pool?: Game[];
+  standings?: Standing[];
+  seriesForms?: ReadonlyMap<number, FormByTeam>;
   limit: number;
   onMore: () => void;
 }) {
-  const { games, focus, order, empty, showSeries = true, timeColumn = true, showOutcomes = false, pool = games, limit, onMore } = opts;
+  const { games, focus, order, empty, showSeries = true, timeColumn = true, showOutcomes = false, pool = games, standings, seriesForms, limit, onMore } = opts;
   if (!games.length) return emptyState(empty);
   const today = belgianToday();
   const sorted = order === "asc" ? games : [...games].reverse();
+  const formByTeam = standings && Object.fromEntries(standings.map((row) => [row.teamId, row.form]));
   const days: [string, Game[]][] = [];
   for (const g of sorted.slice(0, limit)) {
     const last = days[days.length - 1];
@@ -303,7 +367,9 @@ export function gameList(opts: {
       ([date, list]) => html`<section class="day">
         <h3 class="day-heading">${dayHeading(date, lang.get(), { today: t("today"), tomorrow: t("tomorrow") }, today)}</h3>
         <div class="day-games">
-          ${list.map((g) => gameCard(g, { focus, showSeries, timeColumn, showOutcomes, prev: previousMeeting(g, pool) }))}
+          ${list.map((g) => gameCard(g, { focus, showSeries, timeColumn, showOutcomes,
+            formByTeam: seriesForms?.get(g.seriesId) ?? formByTeam, opponentsOnly: !!seriesForms,
+            prev: g.status === "played" || !timeColumn ? null : previousMeeting(g, pool) }))}
         </div>
       </section>`,
     )}
@@ -324,21 +390,40 @@ export function kit(text: string | null) {
 
 // ---------- standings ----------
 
+export function formBadges(form: Standing["form"]) {
+  const outcomes = { W: "won", L: "lost", D: "draw" } as const;
+  const initials = { W: "resultWin", L: "resultLoss", D: "resultDraw" } as const;
+  const recent = form.slice(-5);
+  return html`<span class="form" role="img" aria-label=${`${t("formRecent")} · ${recent.map((result) => t(outcomes[result])).join(", ")}`}>
+    ${recent.map((result) => html`<span class="form-mark form-${result}" aria-hidden="true">${t(initials[result])}</span>`)}
+  </span>`;
+}
+
+export function fixtureForm(form?: Standing["form"]) {
+  if (!form?.length) return nothing;
+  return html`<span class="game-form">
+    <span class="game-form-wide">${formBadges(form)}</span>
+    <span class="game-form-narrow">${formBadges(form.slice(-3))}</span>
+  </span>`;
+}
+
 export function standingsTable(rows: Standing[], focus: Focus = {}) {
   if (!rows.length) return emptyState(t("noRanking"));
   const ours = (r: Standing) => (focus.teamId ? r.teamId === focus.teamId : r.clubId !== null && !!focus.clubIds?.includes(r.clubId));
-  return html`<div class="table-wrap">
+  return html`<p class="standings-hint muted small">${t("standingsScroll")}</p>
+    <div class="table-wrap standings-scroll" role="region" aria-label=${t("standings")} tabindex="0">
     <table class="standings">
+      <caption class="visually-hidden">${t("standings")}</caption>
       <thead>
         <tr>
-          <th class="c-pos" scope="col">${t("pos")}</th>
+          <th class="c-pos" scope="col" aria-label=${t("position")}>${t("pos")}</th>
           <th class="c-team" scope="col">${t("team")}</th>
-          <th class="c-num" scope="col">${t("playedShort")}</th>
-          <th class="c-num" scope="col">${t("winsShort")}</th>
-          <th class="c-num" scope="col">${t("lossesShort")}</th>
-          <th class="c-num c-wide" scope="col">${t("diffShort")}</th>
-          <th class="c-form c-wide" scope="col">${t("form")}</th>
-          <th class="c-num c-pts" scope="col">${t("pointsShort")}</th>
+          <th class="c-num" scope="col" aria-label=${t("playedLabel")}>${t("playedShort")}</th>
+          <th class="c-num" scope="col" aria-label=${t("winsLabel")}>${t("winsShort")}</th>
+          <th class="c-num" scope="col" aria-label=${t("lossesLabel")}>${t("lossesShort")}</th>
+          <th class="c-num c-pts" scope="col" aria-label=${t("pointsLabel")}>${t("pointsShort")}</th>
+          <th class="c-num c-diff" scope="col" aria-label=${t("differenceLabel")}>${t("diffShort")}</th>
+          <th class="c-form" scope="col">${t("form")}</th>
         </tr>
       </thead>
       <tbody>
@@ -346,18 +431,18 @@ export function standingsTable(rows: Standing[], focus: Focus = {}) {
           const diff = r.pointsFor - r.pointsAgainst;
           return html`<tr class=${ours(r) ? "is-ours" : ""}>
             <td class="c-pos">${r.position}</td>
-            <td class="c-team">
+            <th class="c-team" scope="row">
               <span class="team-cell">
                 ${logo(r.clubId, r.logo, r.team, 22)}
                 <a href=${appPath(`/team/${r.teamId}`)} class="team-link">${r.team}</a>
               </span>
-            </td>
+            </th>
             <td class="c-num">${r.played}</td>
             <td class="c-num">${r.wins}</td>
             <td class="c-num">${r.losses}</td>
-            <td class="c-num c-wide">${diff > 0 ? `+${diff}` : diff}</td>
-            <td class="c-form c-wide"><span class="form">${r.form.map((f) => html`<span class="form-dot form-${f}" title=${f}></span>`)}</span></td>
             <td class="c-num c-pts">${r.points}</td>
+            <td class="c-num c-diff">${diff > 0 ? `+${diff}` : diff}</td>
+            <td class="c-form">${r.form.length ? formBadges(r.form) : "–"}</td>
           </tr>`;
         })}
       </tbody>

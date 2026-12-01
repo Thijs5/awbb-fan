@@ -4,7 +4,7 @@ import type { Club } from "../../shared/types";
 import { Data, api } from "../data";
 import { setTitle } from "../router";
 import { favourites, t } from "../store";
-import { awaitData, clubRowLink, emptyState, icons, normalize, searchField } from "../templates";
+import { awaitData, clubRowLink, emptyState, filterCount, icons, normalize, searchField } from "../templates";
 import { AppElement } from "./base";
 
 /** Quick lookup of clubs; teams are reached through their club (Teams tab). */
@@ -29,18 +29,17 @@ export class SearchPage extends AppElement {
 
   private results(clubs: Club[]) {
     const q = normalize(this.query.trim());
-    if (!q) {
-      const favs = favourites.get().map((id) => clubs.find((c) => c.id === id)).filter((c): c is Club => !!c);
-      return html`<p class="muted">${t("searchHint")}</p>
-        ${favs.length ? html`<ul class="list">${favs.map((c) => resultRow(c))}</ul>` : nothing}`;
-    }
     // Name matches first, then town matches.
-    const byName = clubs.filter((c) => normalize(c.name).includes(q));
-    const byTown = clubs.filter((c) => !byName.includes(c) && normalize(`${c.city} ${c.ref ?? ""}`).includes(q));
-    const found = [...byName, ...byTown].slice(0, 30);
-    return found.length
-      ? html`<ul class="list" data-testid="search-results">${found.map((c) => resultRow(c))}</ul>`
-      : emptyState(t("noClubs"));
+    const byName = q ? clubs.filter((c) => normalize(c.name).includes(q)) : [];
+    const byTown = q ? clubs.filter((c) => !byName.includes(c) && normalize(c.city).includes(q)) : [];
+    const found = [...byName, ...byTown];
+    const shown = q ? found.slice(0, 30) : favourites.get().map((id) => clubs.find((c) => c.id === id)).filter((c): c is Club => !!c);
+    return html`
+      ${filterCount(q ? found.length : null)}
+      ${!q ? html`<p class="muted">${t("searchHint")}</p>` : nothing}
+      ${shown.length ? html`<ul class="list" data-testid=${q ? "search-results" : nothing}>${shown.map(resultRow)}</ul>`
+        : q ? emptyState(t("noClubs")) : nothing}
+    `;
   }
 }
 

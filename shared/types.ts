@@ -103,6 +103,8 @@ export interface Standing {
   form: ("W" | "L" | "D")[];
 }
 
+export type FormByTeam = Partial<Record<number, Standing["form"]>>;
+
 export interface Meta {
   seasons: Season[];
   organizations: Organization[];

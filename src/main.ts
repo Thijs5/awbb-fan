@@ -6,6 +6,6 @@ import "@fontsource/barlow-condensed/700.css";
 import "./tokens.css";
 import "./styles.css";
 import "./elements/awbb-app";
-import { startLogoPrecache } from "./precache";
+import { startPwa } from "./pwa";
 
-startLogoPrecache();
+startPwa();

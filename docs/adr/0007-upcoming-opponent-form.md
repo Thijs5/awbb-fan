@@ -1,0 +1,14 @@
+# ADR 0007 — Opponent form on schedules
+
+- **Status** Accepted
+- **Date** 2026-12-01
+
+Club and team schedules load form separately for the distinct series in the
+displayed fixtures. The form endpoint validates series IDs against the cached
+current-season list and reads the same cached standings as the series page.
+It returns only the outcome sequences keyed by team ID.
+
+The endpoint avoids fetching a full series schedule solely to show form.
+Standings use the existing game-based TTL when the series schedule is cached,
+with 30 minutes as the fallback. Fixtures render independently of form so a
+failed or unavailable ranking leaves the schedule usable.

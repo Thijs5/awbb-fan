@@ -2,14 +2,15 @@ import { html, type TemplateResult } from "lit";
 import { belgianToday } from "../format";
 import { setTitle } from "../router";
 import { t } from "../store";
-import { teamResultList } from "../team-results";
+import { teamResultList, teamUpcomingSchedule } from "../team-games";
 import {
   awaitData, chips, clubHeading, clubRowLink, emptyState, favouriteAction, gameCard, gameList, icons, kit,
-  linkedRow, logo, multiChips, searchField, segmented, standingsTable,
+  linkedRow, logo, multiChips, offlineNote, searchField, segmented, standingsTable,
 } from "../templates";
 import { AppElement } from "./base";
 import { auderghem, games, runners, seriesId, standings } from "./component-examples";
 import "./calendar-feed";
+import "./settings-picker";
 import "./components-page.css";
 
 const colours = ["bg", "surface", "ink", "muted", "accent", "win", "loss", "warn-bg"];
@@ -31,6 +32,7 @@ export class ComponentsPage extends AppElement {
     favourite: { state: true },
     savedTeam: { state: true },
     limit: { state: true },
+    grouped: { state: true },
     retrySucceeded: { state: true },
   };
 
@@ -41,6 +43,7 @@ export class ComponentsPage extends AppElement {
   private favourite = false;
   private savedTeam = false;
   private limit = 2;
+  private grouped = false;
   private retrySucceeded = false;
 
   render() {
@@ -69,11 +72,12 @@ export class ComponentsPage extends AppElement {
         ${searchField(this.query, t("searchClub"), (value) => (this.query = value))}
         ${chips(t("league"), this.league, [{ value: null, label: t("allProvinces") }, ...leagues], (value) => (this.league = value))}
         ${multiChips(t("clubs"), t("allProvinces"), this.selected, leagues, (value) => (this.selected = value))}
-        ${segmented(t("games"), this.view, [
-          { value: "results", label: t("results"), count: 1 },
-          { value: "upcoming", label: t("upcoming"), count: 2 },
-        ], (value) => (this.view = value))}
+        ${segmented("gallery-views", t("games"), this.view, [
+          { value: "results", label: t("results") },
+          { value: "upcoming", label: t("upcoming") },
+        ], (value) => (this.view = value), html`<div class="day-games">${gameCard(games[this.view === "upcoming" ? 1 : 0])}</div>`)}
         ${favouriteAction(this.favourite, () => (this.favourite = !this.favourite))}
+        <div class="component-settings"><span>${t("settings")}</span><settings-picker></settings-picker></div>
       `)}
 
       ${section("directory", t("componentDirectory"), html`
@@ -88,8 +92,19 @@ export class ComponentsPage extends AppElement {
       ${section("game-cards", t("games"), html`
         ${gameList({ games, focus, order: "asc", empty: t("noGames"), limit: this.limit, onMore: () => (this.limit = games.length) })}
       `)}
+      ${section("recent-form", t("formRecent"), html`
+        ${gameList({ games: games.slice(1, 2), pool: games, standings, focus,
+          order: "asc", empty: t("noUpcoming"), limit: 1, onMore: () => {} })}
+      `)}
       ${section("compact-results", t("results"), html`
         ${teamResultList([games[0], games[2]], focus.teamId, today, games.length, () => {})}
+      `)}
+      ${section("team-schedule", t("upcoming"), html`
+        ${teamUpcomingSchedule({
+          games: games.slice(1), pool: games, teamId: focus.teamId, grouped: this.grouped,
+          seriesForms: new Map([[seriesId, Object.fromEntries(standings.map((row) => [row.teamId, row.form]))]]),
+          onToggle: () => (this.grouped = !this.grouped), limit: games.length, onMore: () => {},
+        })}
       `)}
       ${section("head-to-head-example", t("headToHead"), html`<div class="day-games">${gameCard(games[0], { showOutcomes: true })}</div>`)}
       ${section("standings", t("standings"), html`${standingsTable(standings, focus)}`)}
@@ -98,6 +113,7 @@ export class ComponentsPage extends AppElement {
         <calendar-feed .path=${`/ics/club/${auderghem.id}.ics`}></calendar-feed>
       `)}
       ${section("states", t("componentStates"), html`
+        ${offlineNote(Date.parse("2026-11-30T09:00:00Z"))}
         ${awaitData({ state: "loading" }, () => "")}
         ${emptyState(t("noClubs"))}
         ${awaitData({ state: "error", notFound: true, retry: () => {} }, () => "")}

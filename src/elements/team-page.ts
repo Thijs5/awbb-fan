@@ -5,10 +5,11 @@ import { Data, api } from "../data";
 import { belgianToday, splitGames } from "../format";
 import { getParam, setParam, setTitle } from "../router";
 import { isTeamFavourite, t, toggleTeamFavourite, type FavouriteTeam } from "../store";
-import { type Option, awaitData, clubHeading, favouriteAction, gameList, segmented, standingsTable } from "../templates";
+import { type Option, awaitData, clubHeading, favouriteAction, segmented, standingsTable } from "../templates";
 import { AppElement } from "./base";
 import "./calendar-feed";
-import { teamResultList } from "../team-results";
+import { teamResultList, teamUpcomingSchedule } from "../team-games";
+import { UpcomingForm } from "../upcoming-form";
 
 type View = "standings" | "upcoming" | "results";
 const PAGE = 30;
@@ -26,6 +27,7 @@ export class TeamPage extends AppElement {
   private data = new Data<TeamDetail>(this);
   private meta = new Data<Meta>(this);
   private seriesData = new Data<SeriesDetail>(this);
+  private opponentForm = new UpcomingForm(this);
 
   render() {
     const saved = this.savedTeam;
@@ -86,6 +88,16 @@ export class TeamPage extends AppElement {
     const view = options.find((o) => o.value === getParam("view"))?.value ?? defaultView;
     const standings = view === "standings" && main ? this.seriesData.use(api.series(main.id)) : null;
     const more = () => (this.limit += PAGE);
+    const grouped = getParam("layout") === "grouped";
+    const seriesForms = this.opponentForm.use(view === "upcoming" ? upcoming : [], this.limit);
+    const panel = html`
+      ${standings ? awaitData(standings, (s) => s.series.id === main?.id ? standingsTable(s.standings, focus) : nothing) : nothing}
+      ${view === "upcoming" ? teamUpcomingSchedule({
+        games: upcoming, pool: games, teamId: team.id, grouped, seriesForms, limit: this.limit, onMore: more,
+        onToggle: () => setParam("layout", grouped ? null : "grouped"),
+      }) : nothing}
+      ${view === "results" ? teamResultList(results, team.id, today, this.limit, more) : nothing}
+    `;
 
     return html`
       ${clubHeading(
@@ -101,16 +113,10 @@ export class TeamPage extends AppElement {
         ${series.map((s) => html`<a class="chip chip-link" href=${appPath(`/series/${s.id}`)}>${s.name}</a>`)}
       </nav>
 
-      ${segmented<View>(team.name, view, options, (v) => {
+      ${segmented<View>("team-views", team.name, view, options, (v) => {
         this.limit = PAGE;
         setParam("view", v);
-      })}
-
-      ${view === "standings" && standings
-        ? awaitData(standings, (s) => html`${s.series.id !== main?.id ? nothing : standingsTable(s.standings, focus)}`)
-        : nothing}
-      ${view === "upcoming" ? gameList({ games: upcoming, focus, pool: games, order: "asc", empty: t("noUpcoming"), limit: this.limit, onMore: more }) : nothing}
-      ${view === "results" ? teamResultList(results, team.id, today, this.limit, more) : nothing}
+      }, panel)}
 
       <calendar-feed .path=${`/ics/team/${team.id}.ics`} .feedName=${team.full || team.name} .note=${t("calendarTextTeam", { team: team.name })}></calendar-feed>
     `;

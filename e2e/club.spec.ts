@@ -1,4 +1,4 @@
-import { CLUB, TEAM, expect, isDesktop, shot, test } from "./helpers";
+import { CLUB, TEAM, chooseLanguage, expect, isDesktop, shot, test } from "./helpers";
 
 test.describe("first visit (no favourite)", () => {
   test("shows the club picker and finds a club", async ({ page }, info) => {
@@ -79,11 +79,67 @@ test.describe("favourite club", () => {
     await expect(page).toHaveURL(new RegExp(`team=${TEAM}`));
     await expect.poll(() => page.getByTestId("game").count()).toBeLessThan(all);
     await expect(page.getByTestId("calendar-default")).toHaveAttribute("href", new RegExp(`^webcal://.+/ics/team/${TEAM}\\.ics\\?lang=fr$`));
+    const list = page.getByRole("list", { name: "À venir" });
+    const first = list.getByTestId("game").first();
+    await expect(first.getByRole("link", { name: "Atlas Brussels BB Academy", exact: true })).toBeVisible();
+    await expect(first.locator("time").first()).toHaveAttribute("datetime", "2026-12-05");
+    await expect(first.locator("time").last()).toHaveText("17:00");
+    await expect(first).toContainText("Extérieur");
+    const previous = first.getByTestId("previous-meeting");
+    await expect(previous).toHaveAccessibleName(/Atlas Brussels BB Academy a gagné 60–40/);
+    await expect(previous).toHaveText(/Dernier\s*40–60/);
+    const form = first.getByRole("img", { name: /^Forme récente/ });
+    await expect(form.locator(".form-mark")).toHaveCount(isDesktop(info) ? 5 : 3);
     await shot(page, info, "13-club-team-filter", { fullPage: false });
+    if (!isDesktop(info)) {
+      const expectVisibleRows = async (count: number) => {
+        const lastVisible = await list.getByTestId("game").nth(count - 1).boundingBox();
+        const tabbar = await page.locator(".tabbar").boundingBox();
+        expect(lastVisible!.y + lastVisible!.height).toBeLessThanOrEqual(tabbar!.y);
+      };
+      await expectVisibleRows(5);
+      await page.setViewportSize({ width: 390, height: 664 });
+      await expectVisibleRows(4);
+      await shot(page, info, "13g-club-team-short-viewport", { fullPage: false });
+      await page.setViewportSize({ width: 390, height: 844 });
+    }
     if (isDesktop(info)) {
+      await first.locator(".game-link").hover({ position: { x: 16, y: 16 } });
+      await shot(page, info, "13d-hover-compact-game", { fullPage: false });
       await page.getByRole("button", { name: "P2D A", exact: true }).hover();
       await shot(page, info, "13b-hover-chip", { fullPage: false });
     }
+
+    const count = await list.getByTestId("game").count();
+    const layout = page.getByRole("group", { name: "Présentation du calendrier" });
+    const group = layout.getByRole("button", { name: "Par date" });
+    const compact = layout.getByRole("button", { name: "Liste compacte" });
+    await expect(compact).toHaveAttribute("aria-pressed", "true");
+    await expect(group).toHaveAttribute("aria-pressed", "false");
+    if (isDesktop(info)) {
+      await group.hover();
+      await shot(page, info, "13f-hover-schedule-toggle", { fullPage: false });
+    }
+    await group.press("Enter");
+    await expect(group).toBeFocused();
+    await expect(group).toHaveAttribute("aria-pressed", "true");
+    await expect(compact).toHaveAttribute("aria-pressed", "false");
+    await expect(page).toHaveURL(/layout=grouped/);
+    await expect(page.locator(".day-heading").first()).toHaveText("Samedi 5 décembre");
+    await expect(page.getByTestId("game")).toHaveCount(count);
+    const groupedGame = page.getByTestId("game").first();
+    await expect(groupedGame.locator(".team-line.is-ours .game-form")).toHaveCount(0);
+    await expect(groupedGame.getByRole("img", { name: /^Forme récente/ })).toHaveCount(1);
+    await shot(page, info, "13e-club-team-grouped", { fullPage: false });
+    await page.reload();
+    await expect(group).toHaveAttribute("aria-pressed", "true");
+    await group.click();
+    await expect(group).toHaveAttribute("aria-pressed", "true");
+    await compact.click();
+    await expect(compact).toHaveAttribute("aria-pressed", "true");
+    await expect(list.getByTestId("game")).toHaveCount(count);
+    await first.locator(".game-link").click({ position: { x: 16, y: 16 } });
+    await expect(page).toHaveURL(/\/match\/6291\/470426$/);
   });
 
   test("several teams can be selected at once", async ({ page }, info) => {
@@ -96,6 +152,12 @@ test.describe("favourite club", () => {
     const one = await upcoming();
 
     await chip("P2H A").click();
+    await expect(page.getByRole("button", { name: "Par date" })).toHaveCount(0);
+    await expect(page.locator(".day-heading").first()).toBeVisible();
+    const leagueGame = page.getByTestId("game").filter({
+      has: page.locator('a.game-link[href="/match/6291/470426"]'),
+    });
+    await expect(leagueGame.getByRole("img", { name: /^Forme récente/ })).toHaveCount(1);
     await expect(chip("P3D B")).toHaveAttribute("aria-pressed", "true");
     await expect(chip("P2H A")).toHaveAttribute("aria-pressed", "true");
     await expect(chip("Toutes")).toHaveAttribute("aria-pressed", "false");
@@ -173,7 +235,7 @@ test.describe("favourite club", () => {
 
   test("dutch", async ({ page }, info) => {
     await page.goto("/");
-    await page.getByRole("button", { name: "NL" }).click();
+    await chooseLanguage(page, "NL");
     await expect(page.getByRole("tab", { name: /Komend/ })).toBeVisible();
     await expect(page.locator("html")).toHaveAttribute("lang", "nl");
     await shot(page, info, "15-club-nl", { fullPage: false });

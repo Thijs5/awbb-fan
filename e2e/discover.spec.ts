@@ -1,4 +1,4 @@
-import { CLUB, SERIES, TEAM, expect, isDesktop, shot, test } from "./helpers";
+import { CLUB, SERIES, TEAM, chooseLanguage, expect, isDesktop, shot, test } from "./helpers";
 
 const OPPONENT_TEAM = 50640; // RBC Auderghem (P3D A)
 const OPPONENT_CLUB = 1282;
@@ -18,9 +18,16 @@ test.describe("click-through", () => {
     await shot(page, info, "40-team-standings", { fullPage: false });
 
     await page.getByRole("tab", { name: /À venir/ }).click();
-    await expect(page.getByTestId("game").first()).toBeVisible();
+    const fixtures = page.getByRole("list", { name: "À venir" });
+    await expect(fixtures.getByTestId("game").first()).toContainText("Domicile");
+    const form = fixtures.getByTestId("game").first().getByRole("img", { name: /^Forme récente/ });
+    await expect(form.locator(".form-mark")).toHaveText(isDesktop(info) ? ["V", "D", "V", "D", "V"] : ["V", "D", "V"]);
     await expect(page.getByTestId("calendar-default")).toHaveAttribute("href", new RegExp(`/ics/team/${OPPONENT_TEAM}\\.ics`));
-    await shot(page, info, "41-team-upcoming");
+    await shot(page, info, "41-team-upcoming", { fullPage: false });
+    await page.getByRole("button", { name: "Par date" }).click();
+    await expect(page.locator(".day-heading").first()).toBeVisible();
+    await page.getByRole("button", { name: "Liste compacte" }).press("Enter");
+    await expect(fixtures.getByTestId("game").first()).toBeVisible();
 
     await page.getByTestId("team-club").click();
     await expect(page).toHaveURL(new RegExp(`/club/${OPPONENT_CLUB}$`));
@@ -45,11 +52,11 @@ test.describe("click-through", () => {
     const first = list.getByTestId("game").first();
     await expect(first.getByRole("link", { name: "Genappe Lothier", exact: true })).toBeVisible();
     await expect(first.locator("time")).toHaveAttribute("datetime", "2026-11-21");
-    await expect(first.locator(".team-result-meta")).toContainText("Extérieur");
+    await expect(first.locator(".team-game-meta")).toContainText("Extérieur");
     await expect(first.locator(".team-result-score")).toContainText("36–49");
     await expect(first.getByRole("link", { name: "P3D A" })).toHaveAttribute("href", `/series/${SERIES}`);
     const home = list.getByTestId("game").filter({ hasText: "CRBB The Runners B" });
-    await expect(home.locator(".team-result-meta")).toContainText("Domicile");
+    await expect(home.locator(".team-game-meta")).toContainText("Domicile");
     await expect(home.locator(".team-result-score")).toContainText("40–47");
     await shot(page, info, "48-team-results", { fullPage: false });
     if (isDesktop(info)) {
@@ -69,21 +76,27 @@ test.describe("click-through", () => {
     await expect(page).toHaveURL(new RegExp(`/team/${TEAM}$`));
   });
 
-  test("previous meeting is shown on game cards", async ({ page }, info) => {
+  test("previous meeting names the winner even when home and away swap", async ({ page }, info) => {
     await page.goto(`/series/${SERIES}?view=upcoming`);
     const prev = page.getByTestId("previous-meeting").first();
     await expect(prev).toBeVisible();
-    await expect(prev).toContainText(/Précédent .+ · \d+–\d+/);
+    await expect(prev).toHaveAccessibleName("Précédent sam 7/11 · RBC Éclair B a gagné 57–44");
+    await expect(prev).toHaveText(/Dernier\s*44–57/);
     await shot(page, info, "44-previous-meeting", { fullPage: false });
   });
 });
 
 test.describe("match page", () => {
   test.use({ fav: CLUB });
+  test.beforeEach(async ({ page }) => {
+    await page.route("https://www.openstreetmap.org/export/embed.html?*", (route) => route.fulfill({
+      path: "e2e/fixtures/venue-map.html", contentType: "text/html",
+    }));
+  });
 
   test("tapping a card opens the match", async ({ page }) => {
     await page.goto(`/series/${SERIES}?view=upcoming`);
-    // tap the card itself (not a team name or the venue)
+    // Tap the card itself away from the team links.
     await page.getByTestId("game").first().click({ position: { x: 20, y: 20 } });
     await expect(page).toHaveURL(new RegExp(`/match/${SERIES}/\\d+$`));
     await expect(page.getByTestId("scoreboard")).toBeVisible();
@@ -95,6 +108,7 @@ test.describe("match page", () => {
     await expect(board).toContainText("RBC Auderghem");
     await expect(page.locator(".match-date time")).toHaveText("17:00");
     await expect(board.locator(".board-score")).toHaveCount(0);
+    await expect(board.locator(".board-form .form")).toHaveCount(2);
     await expect(page.getByTestId("directions")).toHaveAttribute("href", /google\.com\/maps/);
     const homeRow = board.locator(".board-home");
     const awayRow = board.locator(".board-away");
@@ -131,10 +145,10 @@ test.describe("match page", () => {
     await expect(home.locator("dd")).toHaveText(["Mauve", "Mauve"]);
     await expect(away.locator("dd")).toHaveText(["Noir", "Noir"]);
     await expect(away.locator(".swatch-black")).toHaveCount(2);
-    await page.getByRole("button", { name: "NL" }).click();
+    await chooseLanguage(page, "NL");
     await expect(home.locator("dd")).toHaveText(["Paars", "Paars"]);
     await expect(away.locator("dd")).toHaveText(["Zwart", "Zwart"]);
-    await page.getByRole("button", { name: "EN" }).click();
+    await chooseLanguage(page, "EN");
     await expect(home.locator("dt")).toHaveText(["Jersey", "Shorts"]);
     await expect(home.locator("dd")).toHaveText(["Purple", "Purple"]);
     await expect(away.locator("dd")).toHaveText(["Black", "Black"]);

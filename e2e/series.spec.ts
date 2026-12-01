@@ -42,6 +42,30 @@ test.describe("series page", () => {
     await shot(page, info, "23-series-results", { fullPage: false });
   });
 
+  test("upcoming shows team form and the previous score within the card rows", async ({ page }, info) => {
+    await page.goto(`/series/${SERIES}?view=upcoming`);
+    const game = page.getByTestId("game").filter({
+      has: page.locator(`a.game-link[href="/match/${SERIES}/470352"]`),
+    });
+    const forms = game.getByRole("img", { name: /^Forme récente/ });
+    await expect(forms).toHaveCount(2);
+    await expect(forms.first().locator(".form-mark")).toHaveCount(isDesktop(info) ? 5 : 3);
+    await expect(game.locator(".game-time").getByTestId("previous-meeting")).toHaveText(/Dernier\s*44–57/);
+    await expect(game.getByRole("link", { name: /Centre Sportif/ })).toHaveCount(0);
+    const formFits = await game.locator(".team-line").evaluateAll((rows) => rows.every((row) => {
+      const name = row.querySelector(".team-name")!.getBoundingClientRect();
+      const form = row.querySelector(".game-form")!.getBoundingClientRect();
+      return form.left >= name.right && form.top < name.bottom && form.bottom > name.top;
+    }));
+    expect(formFits).toBe(true);
+    await game.scrollIntoViewIfNeeded();
+    await shot(page, info, "25-upcoming-form", { fullPage: false });
+    if (isDesktop(info)) {
+      await game.hover();
+      await shot(page, info, "25b-hover-upcoming-form", { fullPage: false });
+    }
+  });
+
   test("bigger series (P1 Liège) standings", async ({ page }, info) => {
     await page.goto(`/series/6576`);
     await expect(page.locator("table.standings tbody tr")).toHaveCount(14);

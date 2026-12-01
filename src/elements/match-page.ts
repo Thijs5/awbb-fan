@@ -1,14 +1,14 @@
 import { appPath } from "../paths";
 import { html, nothing } from "lit";
 import { address, hasScore, mapsUrl, meetings } from "../../shared/games";
-import type { Game, SeriesDetail, Side, Standing } from "../../shared/types";
+import type { Game, SeriesDetail, Side, Standing, Venue } from "../../shared/types";
 import { Data, api } from "../data";
 import { dayHeading, shortDate } from "../format";
 import { LOCALES } from "../i18n";
 import { commonOpponents } from "../match-opponents";
 import { setTitle } from "../router";
 import { lang, t } from "../store";
-import { awaitData, emptyState, gameList, gameStatusTag, icons, kit, logo, scoreOutcome } from "../templates";
+import { awaitData, emptyState, formBadges, gameList, gameStatusTag, icons, kit, logo, scoreOutcome } from "../templates";
 import { AppElement } from "./base";
 
 function teamKit(side: Side, role: "home" | "away") {
@@ -25,11 +25,32 @@ export class MatchPage extends AppElement {
   static properties = {
     seriesId: { type: Number, attribute: "series-id" },
     gameId: { type: Number, attribute: "game-id" },
+    venueMapActive: { state: true },
   };
 
   seriesId = 0;
   gameId = 0;
+  private venueMapActive = false;
   private data = new Data<SeriesDetail>(this);
+
+  willUpdate(changed: Map<string, unknown>) {
+    if (changed.has("seriesId") || changed.has("gameId") || !navigator.onLine) this.venueMapActive = false;
+  }
+
+  private venueMap({ lat, lng }: Venue) {
+    if (!navigator.onLine || lat == null || lng == null || !Number.isFinite(lat) || !Number.isFinite(lng)) return nothing;
+    const bbox = [lng - 0.0044, lat - 0.002, lng + 0.0044, lat + 0.002].map((value) => value.toFixed(5)).join(",");
+    const params = new URLSearchParams({ bbox, layer: "mapnik", marker: `${lat},${lng}` });
+    const active = this.venueMapActive;
+    return html`<div class="venue-map-actions">
+        <button type="button" class="button" aria-controls="venue-map"
+          @click=${() => { this.venueMapActive = !this.venueMapActive; }}>
+          ${t(active ? "venueMapExit" : "venueMapInteract")}
+        </button>
+      </div>
+      <iframe id="venue-map" class="venue-map" title=${t("venueMap")} loading="lazy" ?inert=${!active}
+        src=${`https://www.openstreetmap.org/export/embed.html?${params}`}></iframe>`;
+  }
 
   render() {
     const d = this.data.use(api.series(this.seriesId));
@@ -52,6 +73,7 @@ export class MatchPage extends AppElement {
         <a class="board-team" href=${appPath(`/team/${s.teamId}`)}>${s.team}</a>
         ${s.clubId && s.club && !s.team.startsWith(s.club) ? html`<a class="board-club" href=${appPath(`/club/${s.clubId}`)}>${s.club}</a>` : nothing}
         ${standing ? html`<span class="board-standing">${t("currentRank")} #${standing.position} · ${standing.points} ${t("pointsShort").toLowerCase()}</span>` : nothing}
+        ${standing?.form.length ? html`<span class="board-form"><span>${t("form")}</span>${formBadges(standing.form)}</span>` : nothing}
       </div>
       ${played || s.forfeit ? html`<div class="board-result">
         ${played ? html`<span class="board-score">${s.score}</span>` : nothing}
@@ -88,6 +110,7 @@ export class MatchPage extends AppElement {
       </section>
 
       <div class="facts">
+        ${this.venueMap(game.venue)}
         ${addr || game.ref ? html`<dl class="match-facts">
           ${addr ? html`<div class="fact">
             <dt>${t("venue")}</dt>
