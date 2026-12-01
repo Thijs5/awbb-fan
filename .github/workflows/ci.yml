@@ -19,7 +19,7 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - name: End-to-end tests (Docker)
-        run: UID=$(id -u) GID=$(id -g) npm run test:e2e
+        run: AWBB_TEST_UID=$(id -u) AWBB_TEST_GID=$(id -g) npm run test:e2e
       - uses: actions/upload-artifact@v4
         if: always()
         with:

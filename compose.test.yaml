@@ -36,7 +36,7 @@ services:
   e2e:
     image: mcr.microsoft.com/playwright:v1.65.1-noble
     working_dir: /work
-    user: "${UID:-1000}:${GID:-1000}"
+    user: "${AWBB_TEST_UID:-1000}:${AWBB_TEST_GID:-1000}"
     command: npx playwright test ${E2E_ARGS:-}
     volumes:
       - .:/work
