@@ -59,6 +59,7 @@ test("the component gallery uses interactive examples and the app theme", async 
 
   const week = gallery.getByRole("region", { name: "Semaine des matchs", exact: true });
   await expect(week.getByTestId("game")).toHaveCount(2);
+  await expect(week.getByTestId("game").last().getByRole("img", { name: /^Forme récente/ })).toHaveCount(2);
   const nextWeek = week.getByRole("button", { name: "Semaine suivante" });
   await nextWeek.press("Enter");
   await expect(nextWeek).toBeFocused();

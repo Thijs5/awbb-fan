@@ -431,7 +431,7 @@ export function gameList(opts: {
   const formByTeam = standings && Object.fromEntries(standings.map((row) => [row.teamId, row.form]));
   const cards = (list: Game[]) => html`<div class="day-games">${list.map((g) =>
     gameCard(g, { focus, showSeries, timeColumn, dateInCard, showFinal,
-      formByTeam: seriesForms?.get(g.seriesId) ?? formByTeam }))}</div>`;
+      formByTeam: (g.date >= today ? seriesForms?.get(g.seriesId) : undefined) ?? formByTeam }))}</div>`;
   const days: [string, Game[]][] = [];
   for (const g of dateInCard ? [] : visible) {
     const last = days[days.length - 1];

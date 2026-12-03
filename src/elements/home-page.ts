@@ -2,11 +2,12 @@ import { html, nothing } from "lit";
 import type { Club, ClubDetail, Game, Id, Meta, TeamDetail } from "../../shared/types";
 import { compareIds, hasScore, parseId } from "../../shared/games";
 import { Data, api, type Loadable } from "../data";
-import { addDays, belgianToday, isWeekStart, mondayOf } from "../format";
+import { addDays, belgianToday, isWeekStart, mondayOf, splitGames } from "../format";
 import { appPath } from "../paths";
 import { getParam, navigate, setParam, setTitle } from "../router";
 import { favouriteTeamKey, favouriteTeams, favourites, renameFavourites, t, toggleFavourite, toggleTeamFavourite, type FavouriteTeam } from "../store";
 import { awaitData, clubRowLink, clubRowSubtitle, favouriteToggle, gameList, icons, linkedRow, logo, offlineNote, rowWithAction, weekNavigation } from "../templates";
+import { UpcomingForm } from "../upcoming-form";
 import { AppElement } from "./base";
 
 type Schedule = ClubDetail | TeamDetail;
@@ -16,6 +17,7 @@ export class HomePage extends AppElement {
   private clubs = new Data<Club[]>(this);
   private meta = new Data<Meta>(this);
   private schedules = new Map<string, Data<Schedule>>();
+  private opponentForm = new UpcomingForm(this);
 
   protected updated() {
     if (!this.isConnected) return;
@@ -105,7 +107,8 @@ export class HomePage extends AppElement {
   private weeklyGames(
     clubIds: Id[], teamIds: Id[], schedules: ScheduleState[], meta: Loadable<Meta> | undefined, waitingForClubs: boolean,
   ) {
-    const current = mondayOf(belgianToday());
+    const today = belgianToday();
+    const current = mondayOf(today);
     const requested = getParam("week");
     const start = isWeekStart(requested) ? requested : current;
     const end = addDays(start, 6);
@@ -132,6 +135,8 @@ export class HomePage extends AppElement {
       .filter((game) => game.date >= start && game.date <= end)
       .sort((a, b) => a.date.localeCompare(b.date) ||
         (a.time?.padStart(5, "0") ?? "99").localeCompare(b.time?.padStart(5, "0") ?? "99") || compareIds(a.id, b.id));
+    const { upcoming } = splitGames(games, today);
+    const seriesForms = this.opponentForm.use(upcoming, upcoming.length);
     const retry = failures.flatMap((failure) => failure.state === "error" && !failure.notFound ? [failure.retry] : []);
 
     return html`<section class="group favourite-games" aria-labelledby="favourite-games">
@@ -144,7 +149,7 @@ export class HomePage extends AppElement {
         ${retry.length ? html`<button class="button" type="button" @click=${() => retry.forEach((retrySchedule) => retrySchedule())}>${t("retry")}</button>` : nothing}
       </div>` : nothing}
       ${games.length || (!loading && !failures.length)
-        ? gameList({ games, focus: { clubIds, teamIds }, order: "asc", empty: t("noFavouriteGames"), showFinal: true })
+        ? gameList({ games, focus: { clubIds, teamIds }, seriesForms, order: "asc", empty: t("noFavouriteGames"), showFinal: true })
         : nothing}
     </section>`;
   }

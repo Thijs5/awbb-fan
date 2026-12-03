@@ -61,6 +61,7 @@ export class ComponentsPage extends AppElement {
     const week = isWeekStart(wantedWeek) ? wantedWeek : currentWeek;
     const focus = { teamId: standings[0].teamId };
     const exampleTeam = games[0].away;
+    const seriesForms = new Map([[seriesId, Object.fromEntries(standings.map((row) => [row.teamId, row.form]))]]);
     return html`<div class="page component-gallery">
       <header>
         <h1 class="page-title">${t("componentGallery")}</h1>
@@ -130,7 +131,7 @@ export class ComponentsPage extends AppElement {
         ${weekNavigation(week, currentWeek, (start) => setParam("demoWeek", start === currentWeek ? null : start))}
         ${gameList({
           games: week === currentWeek ? [{ ...games[0], date: addDays(week, 2) }, { ...games[1], date: addDays(week, 5) }] : [],
-          focus: { clubIds: [auderghem.id], teamIds: [focus.teamId] }, order: "asc", empty: t("noFavouriteGames"), showFinal: true,
+          focus: { clubIds: [auderghem.id], teamIds: [focus.teamId] }, seriesForms, order: "asc", empty: t("noFavouriteGames"), showFinal: true,
         })}
       `)}
       ${section("recent-form", t("formRecent"), html`
@@ -144,7 +145,7 @@ export class ComponentsPage extends AppElement {
         ${teamUpcomingSchedule({
           games: games.slice(1), teamId: focus.teamId, grouped,
           teamLink: filteredTeamLink(exampleTeam.teamId, "P3D B"),
-          seriesForms: new Map([[seriesId, Object.fromEntries(standings.map((row) => [row.teamId, row.form]))]]),
+          seriesForms,
           onToggle: () => setParam("layout", grouped ? null : "grouped"), limit: games.length, onMore: () => {},
         })}
       `)}

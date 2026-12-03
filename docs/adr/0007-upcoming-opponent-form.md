@@ -3,9 +3,10 @@
 - **Status** Accepted
 - **Date** 2026-12-01
 
-Club and team schedules load form separately for the distinct series in the
-displayed fixtures. The form endpoint validates series IDs against the cached
-current-season list and reads the same cached standings as the series page.
+Club, team and weekly Favourites schedules load form separately for the
+distinct series in the displayed upcoming fixtures. The form endpoint validates
+series IDs against the cached current-season list and reads the same cached
+standings as the series page.
 It returns only the outcome sequences keyed by team ID. Upcoming cards with
 both team names show both teams' form when available. The compact schedule
 shows the opponent's form alongside the match chevron.

@@ -284,9 +284,11 @@ test.describe("weekly favourite games", () => {
     // Include a result during this week and fixture copies from both schedules.
     await page.route(`**${url}`, (route) => route.fulfill({ json: { ...club, games: [fixture, played] } }));
     const requests: string[] = [];
+    const formRequests: string[] = [];
     page.on("request", (req) => {
       const path = new URL(req.url()).pathname;
       if (/^\/api\/(clubs|teams)\//.test(path)) requests.push(path);
+      if (path.endsWith("/form")) formRequests.push(path);
     });
 
     await page.goto("/");
@@ -301,7 +303,11 @@ test.describe("weekly favourite games", () => {
     await expect(games.first()).toContainText("102");
     await expect(games.first()).toContainText(played.home.team);
     await expect(games.first().locator(".team-line.is-ours")).toContainText("CRBB The Runners C");
+    await expect(games.first().getByRole("img", { name: /^Forme récente/ })).toHaveCount(0);
     await expect(games.last()).toContainText("17:00");
+    await expect(games.last().getByRole("img", { name: /^Forme récente/ })).toHaveCount(2);
+    const form = games.last().getByRole("img", { name: /Forme récente · CRBB The Runners B/ });
+    await expect(form.locator(".form-mark")).toHaveText(isDesktop(info) ? ["V", "D", "D", "D", "D"] : ["D", "D", "D"]);
     await expect(matchup).toHaveCount(1);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(await page.evaluate(() => innerWidth));
     await shot(page, info, "60-favourites-current-week");
@@ -323,7 +329,9 @@ test.describe("weekly favourite games", () => {
     await expect(games).toHaveCount(1);
     const nextGame = week.locator(`a[href="/match/${SERIES}/470416"]`);
     await expect(nextGame).toBeVisible();
+    await expect(games.first().getByRole("img", { name: /^Forme récente/ })).toHaveCount(2);
     expect(requests.sort()).toEqual([url, `/api/teams/${TEAM}`]);
+    expect(formRequests).toEqual([`/api/series/${SERIES}/form`]);
     await shot(page, info, "62-favourites-next-week", { fullPage: false });
     await nextGame.locator(".chevron").click();
     await expect(page).toHaveURL(`/match/${SERIES}/470416`);
