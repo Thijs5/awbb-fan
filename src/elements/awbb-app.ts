@@ -6,6 +6,8 @@ import { t, Watch } from "../store";
 import { appNotice, awaitData, icons } from "../templates";
 import { appUpdate, dismissInstallHint, installApp, installHint } from "../pwa";
 import { AppElement } from "./base";
+import { ID_PATTERN } from "../../shared/games";
+import { analyticsConfigured } from "../analytics";
 import "./club-logo";
 import "./club-page";
 import "./clubs-page";
@@ -16,6 +18,9 @@ import "./match-page";
 import "./home-page";
 import "./search-page";
 import "./settings-picker";
+
+/** `/club/<id>`, `/match/<id>/<id>`…: captures each id. */
+const route = (page: string, ids = 1) => new RegExp(`^/${page}${`/(${ID_PATTERN})`.repeat(ids)}$`);
 
 export class AwbbApp extends AppElement {
   private componentGallery?: Promise<TemplateResult>;
@@ -79,13 +84,13 @@ export class AwbbApp extends AppElement {
     if (path === "/") return { section: "home", el: html`<home-page></home-page>` };
     if (path === "/search") return { section: "search", el: html`<search-page></search-page>` };
     if (path === "/clubs") return { section: "clubs", el: html`<clubs-page></clubs-page>` };
-    if ((m = path.match(/^\/club\/(\d+)$/))) {
+    if ((m = path.match(route("club")))) {
       return { section: "clubs", el: html`<club-page club-id=${m[1]}></club-page>` };
     }
     if (path === "/competitions") return { section: "competitions", el: html`<competitions-page></competitions-page>` };
-    if ((m = path.match(/^\/series\/(\d+)$/))) return { section: "competitions", el: html`<series-page series-id=${m[1]}></series-page>` };
-    if ((m = path.match(/^\/team\/(\d+)$/))) return { section: "clubs", el: html`<team-page team-id=${m[1]}></team-page>` };
-    if ((m = path.match(/^\/match\/(\d+)\/(\d+)$/))) {
+    if ((m = path.match(route("series")))) return { section: "competitions", el: html`<series-page series-id=${m[1]}></series-page>` };
+    if ((m = path.match(route("team")))) return { section: "clubs", el: html`<team-page team-id=${m[1]}></team-page>` };
+    if ((m = path.match(route("match", 2)))) {
       return { section: "competitions", el: html`<match-page series-id=${m[1]} game-id=${m[2]}></match-page>` };
     }
     setTitle(null);
@@ -115,8 +120,8 @@ export class AwbbApp extends AppElement {
       <a class="skip-link" href="#main">${t("skipMain")}</a>
       <header class="topbar">
         <div class="topbar-inner">
-          <a href=${appPath("/")} class="brand" aria-label="AWBB"
-            ><img class="brand-logo" src=${appPath("/brand/awbb-standard.webp")} alt="" width="63" height="34" /></a
+          <a href=${appPath("/")} class="brand" aria-label="BBS · Belgium Basket Scores"
+            ><img class="brand-logo" src=${appPath("/icon.svg")} alt="" width="32" height="32" /><span class="brand-name" aria-hidden="true">BBS</span></a
           >
           <nav class="topnav" aria-label="Navigation">${nav.map((n) => navLink(n, false))}</nav>
           <div class="topbar-actions">
@@ -138,7 +143,7 @@ export class AwbbApp extends AppElement {
         </div>` : nothing}
         ${el}
       </main>
-      <footer class="footer"><p>${t("footer")}</p></footer>
+      <footer class="footer"><p>${t("footer")}${analyticsConfigured() ? ` ${t("footerStats")}` : ""}</p></footer>
       <nav class="tabbar" aria-label="Navigation">${nav.map((n) => navLink(n, true))}</nav>
     `;
   }

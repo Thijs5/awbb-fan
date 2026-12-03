@@ -1,6 +1,6 @@
-import { appPath } from "../paths";
+import { appPath, idAttribute } from "../paths";
 import { html } from "lit";
-import type { SeriesDetail } from "../../shared/types";
+import type { SeriesDetail, Id } from "../../shared/types";
 import { Data, api } from "../data";
 import { splitGames } from "../format";
 import { getParam, setParam, setParams, setTitle, visibleLimit } from "../router";
@@ -14,10 +14,10 @@ const PAGE = 30;
 
 export class SeriesPage extends AppElement {
   static properties = {
-    seriesId: { type: Number, attribute: "series-id" },
+    seriesId: { attribute: "series-id", converter: idAttribute },
   };
 
-  seriesId = 0;
+  seriesId: Id = 0;
   private data = new Data<SeriesDetail>(this);
 
   render() {

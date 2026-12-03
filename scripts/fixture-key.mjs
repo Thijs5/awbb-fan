@@ -7,3 +7,9 @@ export function fixtureKey(path, params) {
     .join("&");
   return (path + (rest ? "__" + rest : "")).replace(/[^\w=&-]+/g, "_") + ".json";
 }
+
+/** Maps a VBL web service request (endpoint + query) to a file in fixtures/vbl/. */
+export function vblFixtureKey(endpoint, params) {
+  const name = endpoint + Object.entries(params).map(([k, v]) => `__${k}=${v}`).join("");
+  return name.replace(/[^\w=-]+/g, "_") + ".json";
+}

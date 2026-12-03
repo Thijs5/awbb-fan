@@ -18,7 +18,7 @@ test.describe("shared link metadata", () => {
 
     await page.goto(scheduled + "?theme=dark");
     const meta = (key: string) => page.locator(`meta[property="og:${key}"]`);
-    await expect(meta("title")).toHaveAttribute("content", "Match AWBB");
+    await expect(meta("title")).toHaveAttribute("content", "Match");
     await expect(meta("description")).toHaveAttribute("content", "Centre Sportif d'Auderghem");
     await expect(meta("image:alt")).toHaveAttribute(
       "content", "RBC Auderghem – RBC Éclair B · 05/12/2026 à 17:00 · P3 Dames A · Centre Sportif d'Auderghem",
@@ -31,23 +31,23 @@ test.describe("shared link metadata", () => {
     await page.goto(played);
     await expect(meta("image:alt")).toHaveAttribute("content", /RBC Auderghem 40–47 CRBB The Runners B/);
     await page.goto(`/match/${SERIES}/99999997`);
-    await expect(meta("title")).toHaveAttribute("content", "AWBB Basket");
+    await expect(meta("title")).toHaveAttribute("content", "BBS · Belgium Basket Scores");
     await expect(meta("image")).toHaveAttribute("content", /\/brand\/social-preview\.jpg$/);
   });
 });
 
 test("each page type has distinct artwork that fits a phone and desktop link card", async ({ page, request }, info) => {
   const cases = [
-    { label: "Match · Upcoming", path: scheduled, title: "Match AWBB" },
-    { label: "Match · Result", path: played, title: "Match AWBB" },
+    { label: "Match · Upcoming", path: scheduled, title: "Match" },
+    { label: "Match · Result", path: played, title: "Match" },
     { label: "Club", path: `/club/${CLUB}`, title: "CRBB The Runners" },
     { label: "Team", path: `/team/${TEAM}`, title: "P3D CRBB The Runners B" },
-    { label: "Clubs directory", path: "/clubs", title: "Clubs de basket AWBB" },
-    { label: "Competitions directory", path: "/competitions", title: "Compétitions AWBB" },
+    { label: "Clubs directory", path: "/clubs", title: "Clubs de basket belges" },
+    { label: "Competitions directory", path: "/competitions", title: "Compétitions de basket belges" },
     { label: "Competition series", path: `/series/${SERIES}`, title: "P3 Dames A" },
-    { label: "Home · Favourites", path: "/", title: "AWBB Basket" },
-    { label: "Search", path: "/search", title: "Recherche AWBB" },
-    { label: "Component gallery", path: "/components", title: "Composants AWBB" },
+    { label: "Home · Favourites", path: "/", title: "BBS · Belgium Basket Scores" },
+    { label: "Search", path: "/search", title: "Recherche · BBS" },
+    { label: "Component gallery", path: "/components", title: "Composants · BBS" },
   ];
   await page.goto("/");
   const previews = [];

@@ -4,14 +4,14 @@ declare(strict_types=1);
 
 namespace AwbbFan\Features\Meta;
 
-use AwbbFan\Awbb\Queries;
+use AwbbFan\Basketball\Catalog;
 use AwbbFan\Http\Request;
 use AwbbFan\Http\Response;
 
 /** GET /api/meta — seasons and organisations. */
 final class ShowMeta
 {
-    public function __construct(private readonly Queries $awbb)
+    public function __construct(private readonly Catalog $awbb)
     {
     }
 

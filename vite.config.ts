@@ -5,6 +5,8 @@ import { defineConfig, type Plugin } from "vite";
 
 // In development the PHP backend (docker compose service "app") serves the API.
 const api = process.env.API_TARGET ?? "http://localhost:8080";
+// Analytics stay off unless the build sets an endpoint (ADR 0012).
+process.env.VITE_GOATCOUNTER_URL ??= "";
 
 function offlineShell(): Plugin {
   let base: string;
@@ -20,7 +22,7 @@ function offlineShell(): Plugin {
       const manifest = JSON.parse(await readFile(manifestPath, "utf8"));
       manifest.id = base;
       await writeFile(manifestPath, JSON.stringify(manifest, null, 2) + "\n");
-      const staticFiles = ["index.html", "brand/awbb-standard.webp", "manifest.webmanifest",
+      const staticFiles = ["index.html", "manifest.webmanifest",
         "icon.svg", "apple-touch-icon.png", "icon-192.png", "icon-512.png", "icon-maskable-512.png"];
       const bundles = Object.keys(bundle).filter((file) => /\.(js|css|woff2)$/.test(file)).sort();
       const workerPath = resolve(out, "sw.js");

@@ -178,10 +178,15 @@ final class Cache
         }
     }
 
-    public function upstreamCallsSince(int $seconds): int
+    /**
+     * Calls logged in the last `$seconds`, optionally only those whose label
+     * starts with `$prefix` (e.g. "vbl:"), or all others when `$exclude` is set.
+     */
+    public function upstreamCallsSince(int $seconds, string $prefix = '', bool $exclude = false): int
     {
-        $st = $this->db->prepare('SELECT COUNT(*) FROM upstream_log WHERE at >= ?');
-        $st->execute([$this->clock->now() - $seconds]);
+        $like = $prefix === '' ? '' : ($exclude ? ' AND path NOT LIKE ?' : ' AND path LIKE ?');
+        $st = $this->db->prepare('SELECT COUNT(*) FROM upstream_log WHERE at >= ?' . $like);
+        $st->execute($prefix === '' ? [$this->clock->now() - $seconds] : [$this->clock->now() - $seconds, $prefix . '%']);
         return (int) $st->fetchColumn();
     }
 

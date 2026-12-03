@@ -1,5 +1,5 @@
 # Note: the backend is not called "app" — Chromium forces HTTPS for the .app TLD.
-# End-to-end tests: fake awbb.be + the production image + Playwright.
+# End-to-end tests: fake awbb.be, VBL and geocoder + the production image + Playwright.
 #   npm run test:e2e
 # Own project name, so running the tests never touches the dev stack (compose.yaml).
 name: awbb-fan-test
@@ -24,8 +24,16 @@ services:
     environment:
       AWBB_ORIGIN: http://fixtures:8790
       AWBB_IMG_ORIGIN: http://fixtures:8790/img
-    tmpfs:
-      - /var/www/data:mode=1777
+      VBL_ORIGIN: http://fixtures:8790/vbl
+      GEOCODER_ORIGIN: http://fixtures:8790/geo
+      VBL_LOGO_ORIGIN: http://fixtures:8790/vbllogo
+      # The budget protects awbb.be in production. Here it guards a local fixture server:
+      # the full suite opens more than 60 different AWBB lists in its first minute on an
+      # empty cache, which production never does. Cache behaviour is tested in api.spec.ts.
+      UPSTREAM_BUDGET: "150"
+    volumes:
+      # Kept between runs (scripts/e2e.mjs): the fixtures are read-only.
+      - cache:/var/www/data
     depends_on:
       fixtures: { condition: service_healthy }
     healthcheck:
@@ -50,3 +58,7 @@ services:
     network_mode: "service:backend"
     depends_on:
       backend: { condition: service_healthy }
+
+volumes:
+  cache:
+    name: ${E2E_CACHE:-awbb-fan-test-cache}

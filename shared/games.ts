@@ -1,6 +1,21 @@
 // Game helpers for the app (the PHP calendar has its own copy in server/src/Features/Calendar/Notes.php).
 
-import type { Game, Side } from "./types";
+import type { Game, Id, Side } from "./types";
+
+/** Orders ids: AWBB numbers numerically, VBL GUIDs after them, alphabetically. */
+export const compareIds = (a: Id, b: Id) =>
+  typeof a === "number" && typeof b === "number" ? a - b : typeof a === "number" ? -1 : typeof b === "number" ? 1 : a.localeCompare(b);
+
+/** An id in a URL path (same as the server's Router::ID): AWBB digits or a VBL GUID, whose letters can be lower-case. */
+export const ID_PATTERN = String.raw`\d{1,9}|BVBL[0-9A-Za-z_]{1,40}`;
+const VBL_ID = /^BVBL[0-9A-Za-z_]{1,40}$/;
+
+/** An id from a URL segment or query value: digits are AWBB ids, `BVBL…` VBL GUIDs. */
+export function parseId(value: string | null | undefined): Id | null {
+  if (!value) return null;
+  if (/^[1-9]\d{0,8}$/.test(value)) return Number(value);
+  return VBL_ID.test(value) ? value : null;
+}
 
 export const isFlagged = (g: Game) => g.status === "postponed" || g.status === "cancelled" || g.status === "stopped";
 export const hasScore = (g: Game) => g.status === "played" && g.home.score !== null && g.away.score !== null;

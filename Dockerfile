@@ -10,7 +10,9 @@ COPY src ./src
 COPY shared ./shared
 COPY public ./public
 ARG AWBB_BASE=/
-RUN AWBB_BASE="$AWBB_BASE" npx vite build
+# Optional GoatCounter endpoint, e.g. https://CODE.goatcounter.com/count (ADR 0012).
+ARG GOATCOUNTER_URL=
+RUN AWBB_BASE="$AWBB_BASE" VITE_GOATCOUNTER_URL="$GOATCOUNTER_URL" npx vite build
 
 # ---- runtime: Apache + PHP, SQLite cache in a volume ----
 FROM php:8.4-apache AS runtime

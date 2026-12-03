@@ -38,3 +38,23 @@ directory.
 New controls that change the displayed view need a URL representation and
 coverage for opening the link directly. Browser history should restore the
 same control selection and content.
+
+### 2026-12-03 — Competition selection
+
+Club and team game lists share a competition checklist in a dialog beneath the
+Upcoming and Results tabs when there are at least two competitions. This keeps
+the filter compact while allowing visitors to see games from several
+competitions together. Reset clears the draft and Apply commits it. Closing the
+dialog discards the draft.
+
+A comma-separated `series` query parameter carries the applied selection
+between tabs and in shared links. Existing single-ID links keep working.
+Ignore IDs outside the available competitions. An empty selection shows all
+competitions.
+
+The checklist opens full-screen on phones and includes a text search for long
+lists. Search only changes which options are visible. Checked options remain
+selected while hidden, and the search text stays inside the dialog.
+
+The primary action shows the checked count, including options hidden by search.
+It reads Show all when none or every competition is checked.

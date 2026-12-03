@@ -1,15 +1,17 @@
 {
   "name": "awbb-fan",
-  "description": "Unofficial fan app for AWBB basketball: fixtures, scores, standings and calendar feeds.",
+  "description": "BBS · Belgium Basket Scores: unofficial app for Belgian club basketball (AWBB and Basketbal Vlaanderen): fixtures, scores, standings and calendar feeds.",
   "scripts": {
     "dev": "docker compose up --build",
     "build": "vite build",
     "typecheck": "tsc -p . && tsc -p tsconfig.node.json",
     "test": "vitest run && npm run test:php",
     "test:php": "docker run --rm -v \"$PWD/server:/s\" -w /s php:8.4-cli php tests/run.php",
-    "test:e2e": "docker compose -f compose.test.yaml up --build --abort-on-container-exit --exit-code-from e2e; s=$?; docker compose -f compose.test.yaml down -v >/dev/null 2>&1; exit $s",
+    "test:e2e": "node scripts/e2e.mjs",
     "logos": "node scripts/build-logos.mjs",
-    "fixtures:record": "node scripts/record-fixtures.mjs"
+    "brand": "node scripts/build-brand.mjs",
+    "fixtures:record": "node scripts/record-fixtures.mjs",
+    "fixtures:record:vbl": "node scripts/record-vbl-fixtures.mjs"
   },
   "type": "module",
   "dependencies": {

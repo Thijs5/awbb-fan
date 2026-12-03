@@ -1,3 +1,4 @@
+import { parseId } from "../shared/games";
 const mount = import.meta.env.BASE_URL.replace(/\/$/, "");
 
 /** Prefix an app-relative path with its public mount. */
@@ -10,3 +11,6 @@ export function appRelativePath(path: string): string | null {
 }
 
 export const storageKey = (key: string) => mount ? `awbb-fan:${key}` : key;
+
+/** Lit attribute converter for ids in routes: AWBB numbers or VBL GUIDs. */
+export const idAttribute = { fromAttribute: (value: string | null) => parseId(value) ?? 0 };

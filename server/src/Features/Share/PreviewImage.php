@@ -42,7 +42,7 @@ final class PreviewImage
         $this->roundRect($image, 155, 43, 1045, 587, 30, self::LINE);
         $this->roundRect($image, 157, 45, 1043, 585, 28, self::SURFACE);
 
-        $heading = $card['heading'] ?? 'AWBB Basket';
+        $heading = $card['heading'] ?? 'BBS · Belgium Basket Scores';
         $this->text($image, $heading, self::LEFT, 125, 29, self::ACCENT, self::RIGHT - self::LEFT);
         imageline($image, self::LEFT, 157, self::RIGHT, 157, self::LINE);
         if (!empty($card['rows'])) {
@@ -71,7 +71,7 @@ final class PreviewImage
             }
             $x = self::LEFT;
             if (isset($row['clubId']) || isset($row['role'])) {
-                $this->crest($image, (int) ($row['clubId'] ?? 0), $x, $top + 36);
+                $this->crest($image, $row['clubId'] ?? null, $x, $top + 36);
                 $x += 100;
             }
             $score = $row['score'] ?? null;
@@ -96,7 +96,7 @@ final class PreviewImage
     {
         $x = self::LEFT;
         if (isset($card['clubId'])) {
-            $this->crest($image, (int) $card['clubId'], $x, 273);
+            $this->crest($image, $card['clubId'], $x, 273);
             $x += 100;
         }
         $width = self::RIGHT - $x;
@@ -109,10 +109,11 @@ final class PreviewImage
         }
     }
 
-    private function crest(GdImage $image, int $id, int $x, int $y): void
+    /** @param int|string|null $id prebuilt crests exist for AWBB club ids only */
+    private function crest(GdImage $image, int|string|null $id, int $x, int $y): void
     {
         $file = "$this->webRoot/logos/$id.webp";
-        $logo = function_exists('imagecreatefromwebp') && is_file($file) ? @imagecreatefromwebp($file) : false;
+        $logo = is_int($id) && function_exists('imagecreatefromwebp') && is_file($file) ? @imagecreatefromwebp($file) : false;
         if ($logo === false) {
             // The public logo set is intentionally the only source used by the renderer.
             imagefilledellipse($image, $x + 36, $y + 36, 68, 68, self::ACCENT_SOFT);

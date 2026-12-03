@@ -1,11 +1,12 @@
-import { appPath } from "../paths";
+import { appPath, idAttribute } from "../paths";
 import { html, nothing } from "lit";
-import type { SeriesDetail, TeamDetail } from "../../shared/types";
+import type { SeriesDetail, TeamDetail, Id } from "../../shared/types";
 import { Data, api } from "../data";
 import { belgianToday, splitGames } from "../format";
 import { getParam, setParam, setParams, setTitle, visibleLimit } from "../router";
 import { favouriteTeams, isTeamFavourite, t, toggleTeamFavourite, type FavouriteTeam } from "../store";
-import { type Option, awaitData, clubHeading, favouriteToggle, segmented, standingsView } from "../templates";
+import { type Option, awaitData, clubHeading, favouriteToggle, filterCount, segmented, standingsView } from "../templates";
+import { chosenCompetitions, competitionFilter, competitionsOf } from "../club-teams";
 import { AppElement } from "./base";
 import "./calendar-feed";
 import { teamResultList, teamUpcomingSchedule } from "../team-games";
@@ -16,10 +17,10 @@ const PAGE = 30;
 
 export class TeamPage extends AppElement {
   static properties = {
-    teamId: { type: Number, attribute: "team-id" },
+    teamId: { attribute: "team-id", converter: idAttribute },
   };
 
-  teamId = 0;
+  teamId: Id = 0;
   private data = new Data<TeamDetail>(this);
   private seriesData = new Data<SeriesDetail>(this);
   private opponentForm = new UpcomingForm(this);
@@ -51,7 +52,10 @@ export class TeamPage extends AppElement {
     const saved = { seasonId, teamId: team.id, clubId: team.clubId, label: team.full || team.name };
     const focus = { teamId: team.id };
     const today = belgianToday();
-    const { results, upcoming } = splitGames(games, today);
+    // ?series=… — competition IDs for the Upcoming and Results lists.
+    const competitions = competitionsOf(games);
+    const chosen = chosenCompetitions(competitions, getParam("series"));
+    const { results, upcoming } = splitGames(chosen.length ? games.filter((g) => chosen.includes(g.seriesId)) : games, today);
     // The league (most games) carries the standings.
     const main = series[0];
 
@@ -66,6 +70,9 @@ export class TeamPage extends AppElement {
     const grouped = getParam("layout") === "grouped";
     const seriesForms = this.opponentForm.use(view === "upcoming" ? upcoming : [], limit);
     const panel = html`
+      ${view !== "standings" && competitions.length > 1
+        ? html`<div class="list-filters">${competitionFilter(competitions, chosen)}${filterCount(view === "upcoming" ? upcoming.length : results.length, true)}</div>`
+        : nothing}
       ${standings ? awaitData(standings, (s) => s.series.id === main?.id ? standingsView(s.standings, s.games, s.series.id, focus, getParam("table") === "stats", (stats) => setParam("table", stats ? "stats" : null)) : nothing) : nothing}
       ${view === "upcoming" ? teamUpcomingSchedule({
         games: upcoming, teamId: team.id, grouped, seriesForms, limit, onMore: more,

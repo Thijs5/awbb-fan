@@ -1,12 +1,12 @@
 import { appPath } from "./paths";
 import { html, nothing, type TemplateResult } from "lit";
 import { hasScore, isFlagged, isWinningSide } from "../shared/games";
-import type { FormByTeam, Game, Standing } from "../shared/types";
+import type { FormByTeam, Game, Id, Standing } from "../shared/types";
 import { belgianToday, dayHeading } from "./format";
 import { lang, t } from "./store";
 import { emptyState, fixtureForm, fixtureWhen, gameList, gameStatusTag, icons, viewSwitcher, logo, matchLink, resultBadge, showMoreButton } from "./templates";
 
-export function filteredTeamLink(teamId: number, label: string) {
+export function filteredTeamLink(teamId: Id, label: string) {
   return html`<a class="button club-filter-team-link" href=${appPath(`/team/${teamId}`)}>
     ${t("viewFilteredTeam", { team: label })} ${icons.chevron()}
   </a>`;
@@ -30,10 +30,10 @@ function opponentDetails(game: Game, atHome: boolean, extra: TemplateResult | ty
 
 export function teamUpcomingSchedule(opts: {
   games: Game[];
-  teamId: number;
+  teamId: Id;
   grouped: boolean;
   teamLink?: TemplateResult;
-  seriesForms?: ReadonlyMap<number, FormByTeam>;
+  seriesForms?: ReadonlyMap<Id, FormByTeam>;
   onToggle: () => void;
   limit: number;
   onMore: () => void;
@@ -70,7 +70,7 @@ export function teamUpcomingSchedule(opts: {
   </div>`;
 }
 
-export function teamResultList(games: Game[], teamId: number, today: string, limit: number, onMore: () => void) {
+export function teamResultList(games: Game[], teamId: Id, today: string, limit: number, onMore: () => void) {
   if (!games.length) return emptyState(t("noResults"));
 
   return html`<div class="team-games">

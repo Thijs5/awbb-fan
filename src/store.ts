@@ -4,6 +4,8 @@
 import type { ReactiveController, ReactiveControllerHost } from "lit";
 import { type Key, type Lang, detectLang, translate } from "./i18n";
 import { storageKey } from "./paths";
+import { parseId } from "../shared/games";
+import type { Id } from "../shared/types";
 
 export class Store<T> {
   private listeners = new Set<() => void>();
@@ -63,12 +65,16 @@ export const t = (key: Key, vars?: Record<string, string>) => translate(lang.get
 const FAV_KEY = storageKey("favouriteClubs");
 const OLD_FAV_KEY = storageKey("favouriteClub"); // single favourite, before multiple were possible
 
-function readFavourites(): number[] {
+/** A stored id: a positive AWBB number or a VBL GUID. */
+const isStoredId = (id: unknown): id is Id =>
+  (typeof id === "number" && Number.isSafeInteger(id) && id > 0) || (typeof id === "string" && parseId(id) === id);
+
+function readFavourites(): Id[] {
   try {
     const raw = localStorage.getItem(FAV_KEY);
     if (raw) {
       const ids = JSON.parse(raw);
-      return Array.isArray(ids) ? ids.filter((x) => Number.isInteger(x) && x > 0) : [];
+      return Array.isArray(ids) ? ids.filter(isStoredId) : [];
     }
     const old = Number(localStorage.getItem(OLD_FAV_KEY));
     if (Number.isInteger(old) && old > 0) {
@@ -81,16 +87,26 @@ function readFavourites(): number[] {
 }
 
 /** Favourite clubs, in the order they were added. */
-export const favourites = new Store<number[]>(readFavourites());
+export const favourites = new Store<Id[]>(readFavourites());
 
-export const isFavourite = (id: number) => favourites.get().includes(id);
+export const isFavourite = (id: Id) => favourites.get().includes(id);
 
-export function toggleFavourite(id: number) {
-  const next = isFavourite(id) ? favourites.get().filter((x) => x !== id) : [...favourites.get(), id];
+function saveFavourites(next: Id[]) {
   favourites.set(next);
   try {
     localStorage.setItem(FAV_KEY, JSON.stringify(next));
   } catch {}
+}
+
+export function toggleFavourite(id: Id) {
+  saveFavourites(isFavourite(id) ? favourites.get().filter((x) => x !== id) : [...favourites.get(), id]);
+}
+
+/** Moves favourites saved under a club's old AWBB id to its current id (Flemish clubs, ADR 0011). */
+export function renameFavourites(aliases: ReadonlyMap<Id, Id>) {
+  const current = favourites.get();
+  const next = [...new Set(current.map((id) => aliases.get(id) ?? id))];
+  if (next.length !== current.length || next.some((id, i) => id !== current[i])) saveFavourites(next);
 }
 
 // ---------- favourite teams ----------
@@ -99,8 +115,8 @@ const TEAM_FAV_KEY = storageKey("favouriteTeams");
 
 export interface FavouriteTeam {
   seasonId: number;
-  teamId: number;
-  clubId: number | null;
+  teamId: Id;
+  clubId: Id | null;
   label: string;
 }
 
@@ -109,8 +125,8 @@ export const favouriteTeamKey = (team: FavouriteTeam) => `${team.seasonId}-${tea
 function isFavouriteTeamEntry(value: unknown): value is FavouriteTeam {
   if (typeof value !== "object" || value === null) return false;
   const { seasonId, teamId, clubId, label } = value as Partial<FavouriteTeam>;
-  const isId = (id: unknown) => typeof id === "number" && Number.isSafeInteger(id) && id > 0;
-  return isId(seasonId) && isId(teamId) && (clubId === null || isId(clubId)) && typeof label === "string" && label.trim() !== "";
+  const isSeason = typeof seasonId === "number" && Number.isSafeInteger(seasonId) && seasonId > 0;
+  return isSeason && isStoredId(teamId) && (clubId === null || isStoredId(clubId)) && typeof label === "string" && label.trim() !== "";
 }
 
 function readFavouriteTeams(): FavouriteTeam[] {

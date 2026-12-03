@@ -20,10 +20,10 @@ test("automatic follows the device and manual themes survive reload", async ({ p
     await expect(page.locator("body")).toHaveCSS("background-color", dark ? "rgb(19, 20, 22)" : "rgb(245, 245, 245)");
     await expect(page.locator('meta[name="theme-color"][media="all"]')).toHaveAttribute("content", dark ? "#131416" : "#f5f5f5");
   };
-  const logo = page.getByRole("link", { name: "AWBB", exact: true }).locator("img");
+  const logo = page.getByRole("link", { name: "BBS · Belgium Basket Scores", exact: true }).locator("img");
   await expect(page.getByRole("heading", { name: "CRBB The Runners" })).toBeVisible();
   await expectTheme("auto", true);
-  await expect(logo).toHaveJSProperty("naturalWidth", 144);
+  expect(await logo.evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 0)).toBe(true);
   await expect(trigger).toBeInViewport({ ratio: 1 });
   await shot(page, info, "60-theme-dark", { fullPage: false });
   if (isDesktop(info)) {

@@ -1,5 +1,6 @@
 import { html, type TemplateResult } from "lit";
 import { directionsUrl } from "../../shared/games";
+import { chosenCompetitions, competitionFilter } from "../club-teams";
 import { belgianToday } from "../format";
 import { appPath } from "../paths";
 import { getParam, setParam, setTitle, visibleLimit } from "../router";
@@ -17,6 +18,11 @@ import "./settings-picker";
 import "./components-page.css";
 
 const colours = ["bg", "surface", "ink", "muted", "accent", "win", "loss", "warn-bg"];
+const competitions = [
+  { id: 1, name: "2e Prov. Heren Limburg", games: 24 },
+  { id: 2, name: "Beker van Limburg Heren 1/16 Finale Provinciaal", games: 1 },
+  { id: 3, name: "Amicaux Seniors", games: 1 },
+];
 const leagues = [{ value: "Bxl-BW", label: "Bxl-BW" }, { value: "Liège", label: "Liège" }];
 
 function section(id: string, title: string, examples: TemplateResult) {
@@ -83,8 +89,9 @@ export class ComponentsPage extends AppElement {
         ${multiChips(t("team"), t("allTeams"), getParam("demoTeam") === "1" ? [1] : [], [{
           value: 1,
           label: "P3D B",
-          action: favouriteToggle(this.savedTeam, () => (this.savedTeam = !this.savedTeam), "team", "P3D B"),
+          action: favouriteToggle(this.savedTeam, () => (this.savedTeam = !this.savedTeam), "team", { chip: "P3D B" }),
         }], (value) => setParam("demoTeam", value.length ? "1" : null))}
+        ${competitionFilter(competitions, chosenCompetitions(competitions, getParam("series")))}
         ${segmented("gallery-views", t("games"), view, [
           { value: "results", label: t("results") },
           { value: "upcoming", label: t("upcoming") },

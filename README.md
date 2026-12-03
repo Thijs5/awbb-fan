@@ -83,6 +83,24 @@ is the AWBB web directory. `FTP_PORT` defaults to 21.
 
 For a local build at that mount, run `AWBB_BASE=/awbb/ npm run build`.
 
+### Analytics (optional)
+
+Off by default. To count page views with [GoatCounter](https://www.goatcounter.com),
+build with its endpoint:
+
+- FTPS deploy: set the `GOATCOUNTER_URL` variable in the GitHub `production`
+  environment, e.g. `https://<code>.goatcounter.com/count`.
+- Docker: `docker build --build-arg GOATCOUNTER_URL=https://<code>.goatcounter.com/count -t awbb-fan .`
+- Local build: `VITE_GOATCOUNTER_URL=https://<code>.goatcounter.com/count npm run build`
+
+The app sets no cookies and stores nothing on the device. It sends the page
+path without query parameters and the page title (a club, team or competition
+name), and a device class (phone, tablet or desktop) instead of the screen
+size. The footer mentions the anonymous statistics
+in builds that count. It respects Do Not Track and Global Privacy
+Control. Counting never runs in development or tests and never blocks the app.
+See [ADR 0012](docs/adr/0012-privacy-friendly-analytics.md).
+
 ### Calls to awbb.be
 
 Data is cached in SQLite and refreshed in the background: game lists every 5

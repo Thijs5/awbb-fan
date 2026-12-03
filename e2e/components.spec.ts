@@ -82,6 +82,19 @@ test("the component gallery uses interactive examples and the app theme", async 
   await gallery.getByRole("region", { name: "Résultats", exact: true }).screenshot({
     ...sectionShot, path: `${shots}/74-component-compact-results-dark.png`,
   });
+  const competition = controls.getByTestId("competition-filter");
+  await competition.click();
+  const dialog = page.getByRole("dialog", { name: "Compétitions" });
+  const options = dialog.getByRole("checkbox");
+  const showAll = dialog.getByRole("button", { name: "Voir tout", exact: true });
+  await expect(options).toHaveCount(3);
+  await expect(showAll).toBeVisible();
+  for (const option of await options.all()) await option.check();
+  await expect(showAll).toBeVisible();
+  await page.screenshot({ path: `${shots}/77-component-competition-dialog-dark.png`, animations: "disabled" });
+  await showAll.click();
+  await expect(competition).toBeFocused();
+  await expect(page).not.toHaveURL(/series=/);
   expect(apiRequests).toEqual([]);
 });
 

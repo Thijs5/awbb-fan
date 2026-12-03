@@ -7,7 +7,10 @@ import { awaitData, chips, clubRowLink, emptyState, filterCount, icons, normaliz
 import { AppElement } from "./base";
 
 const LIMIT = 60;
-const LEAGUE_ORDER = ["Bxl-BW", "Hainaut", "Liège", "Luxembourg", "Namur", "National"];
+const LEAGUE_ORDER = [
+  "Bxl-BW", "Hainaut", "Liège", "Luxembourg", "Namur",
+  "Antwerpen", "Limburg", "Oost-Vlaanderen", "Vlaams-Brabant", "West-Vlaanderen", "National",
+];
 const leagueOrder = (l: string) => (LEAGUE_ORDER.includes(l) ? LEAGUE_ORDER.indexOf(l) : 99);
 
 export class ClubsPage extends AppElement {

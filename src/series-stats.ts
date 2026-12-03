@@ -1,8 +1,8 @@
-import { isBeforeMatch } from "../shared/games";
-import type { Game, Standing } from "../shared/types";
+import { compareIds, isBeforeMatch } from "../shared/games";
+import type { Game, Id, Standing } from "../shared/types";
 
-export function seriesScoring(games: Game[], seriesId: number, before?: Game) {
-  const totals = new Map<number, {
+export function seriesScoring(games: Game[], seriesId: Id, before?: Game) {
+  const totals = new Map<Id, {
     count: number;
     scored: number;
     allowed: number;
@@ -12,9 +12,9 @@ export function seriesScoring(games: Game[], seriesId: number, before?: Game) {
     biggestWin: { margin: number; score: string } | null;
     biggestLoss: { margin: number; score: string } | null;
   }>();
-  const seen = new Set<number>();
+  const seen = new Set<Id>();
 
-  function add(teamId: number, scored: number | null, allowed: number | null) {
+  function add(teamId: Id, scored: number | null, allowed: number | null) {
     const total = totals.get(teamId) ?? {
       count: 0, scored: 0, allowed: 0, streak: 0, longestStreak: 0, longestLosingStreak: 0, biggestWin: null, biggestLoss: null,
     };
@@ -37,7 +37,7 @@ export function seriesScoring(games: Game[], seriesId: number, before?: Game) {
 
   const played = games.filter((game) =>
     game.seriesId === seriesId && game.status === "played" && (!before || isBeforeMatch(game, before)),
-  ).sort((a, b) => a.date.localeCompare(b.date) || (a.time ?? "").localeCompare(b.time ?? "") || a.id - b.id);
+  ).sort((a, b) => a.date.localeCompare(b.date) || (a.time ?? "").localeCompare(b.time ?? "") || compareIds(a.id, b.id));
 
   for (const { id, home, away } of played) {
     if (seen.has(id)) continue;

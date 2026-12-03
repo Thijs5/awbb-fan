@@ -1,7 +1,7 @@
-import { appPath } from "../paths";
+import { appPath, idAttribute } from "../paths";
 import { html, nothing } from "lit";
 import { address, directionsUrl, hasScore, isWinningSide, meetings } from "../../shared/games";
-import type { Game, SeriesDetail, Side, Standing, Venue } from "../../shared/types";
+import type { Game, SeriesDetail, Side, Standing, Venue, Id } from "../../shared/types";
 import { Data, api } from "../data";
 import { dayHeading, scoringMargin, shortDate } from "../format";
 import { LOCALES } from "../i18n";
@@ -16,12 +16,12 @@ import "./venue-map";
 
 export class MatchPage extends AppElement {
   static properties = {
-    seriesId: { type: Number, attribute: "series-id" },
-    gameId: { type: Number, attribute: "game-id" },
+    seriesId: { attribute: "series-id", converter: idAttribute },
+    gameId: { attribute: "game-id", converter: idAttribute },
   };
 
-  seriesId = 0;
-  gameId = 0;
+  seriesId: Id = 0;
+  gameId: Id = 0;
   private data = new Data<SeriesDetail>(this);
 
   private venueMap({ lat, lng }: Venue) {

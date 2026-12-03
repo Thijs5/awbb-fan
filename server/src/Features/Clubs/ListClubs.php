@@ -4,14 +4,14 @@ declare(strict_types=1);
 
 namespace AwbbFan\Features\Clubs;
 
-use AwbbFan\Awbb\Queries;
+use AwbbFan\Basketball\Catalog;
 use AwbbFan\Http\Request;
 use AwbbFan\Http\Response;
 
 /** GET /api/clubs — all active clubs. */
 final class ListClubs
 {
-    public function __construct(private readonly Queries $awbb)
+    public function __construct(private readonly Catalog $awbb)
     {
     }
 

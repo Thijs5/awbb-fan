@@ -4,20 +4,20 @@ declare(strict_types=1);
 
 namespace AwbbFan\Features\Series;
 
-use AwbbFan\Awbb\Queries;
+use AwbbFan\Basketball\Catalog;
 use AwbbFan\Http\Request;
 use AwbbFan\Http\Response;
 
 /** GET /api/series/{id}/form — recent results by team in a current series. */
 final class ShowForm
 {
-    public function __construct(private readonly Queries $awbb)
+    public function __construct(private readonly Catalog $awbb)
     {
     }
 
     public function __invoke(Request $request): Response
     {
-        $series = $this->awbb->series($request->int('id'), currentOnly: true);
+        $series = $this->awbb->series($request->id('id'), currentOnly: true);
         if (!$series) {
             return Response::notFound();
         }

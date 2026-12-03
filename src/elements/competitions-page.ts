@@ -6,7 +6,10 @@ import { t } from "../store";
 import { awaitData, chips, emptyState, filterCount, linkedRow, normalize, searchField } from "../templates";
 import { AppElement } from "./base";
 
-const ORG_ORDER = ["National", "AWBB", "Bxl-BW", "Hainaut", "Liège", "Luxembourg", "Namur"];
+const ORG_ORDER = [
+  "National", "AWBB", "Bxl-BW", "Hainaut", "Liège", "Luxembourg", "Namur",
+  "VBL", "Antwerpen", "Limburg", "Oost-Vlaanderen", "Vlaams-Brabant", "West-Vlaanderen",
+];
 
 export class CompetitionsPage extends AppElement {
   private data = new Data<Series[]>(this);

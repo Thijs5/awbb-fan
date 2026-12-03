@@ -1,11 +1,13 @@
-import { appPath } from "../paths";
+import { appPath, idAttribute } from "../paths";
 import { html, nothing } from "lit";
-import type { ClubDetail } from "../../shared/types";
+import type { ClubDetail, Id } from "../../shared/types";
 import { Data, api } from "../data";
-import { belgianToday, splitGames, teamLabel } from "../format";
+import { compareIds } from "../../shared/games";
+import { belgianToday, splitGames } from "../format";
+import { chosenCompetitions, clubTeams, competitionFilter, competitionsOf, teamRows } from "../club-teams";
 import { getParam, setParam, setParams, setTitle, visibleLimit } from "../router";
 import { isFavourite, isTeamFavourite, t, toggleFavourite, toggleTeamFavourite } from "../store";
-import { awaitData, clubHeading, favouriteToggle, filterCount, gameList, linkedRow, multiChips, segmented } from "../templates";
+import { awaitData, clubHeading, favouriteToggle, filterCount, gameList, multiChips, segmented } from "../templates";
 import { AppElement } from "./base";
 import { filteredTeamLink, teamUpcomingSchedule } from "../team-games";
 import { UpcomingForm } from "../upcoming-form";
@@ -16,10 +18,10 @@ const PAGE = 30;
 
 export class ClubPage extends AppElement {
   static properties = {
-    clubId: { type: Number, attribute: "club-id" },
+    clubId: { attribute: "club-id", converter: idAttribute },
   };
 
-  clubId = 0;
+  clubId: Id = 0;
   private data = new Data<ClubDetail>(this);
   private opponentForm = new UpcomingForm(this);
 
@@ -29,30 +31,18 @@ export class ClubPage extends AppElement {
     return html`<div class="page">${awaitData(d, (detail) => this.view(detail))}</div>`;
   }
 
-  private teams(detail: ClubDetail) {
-    const { club, games } = detail;
-    const map = new Map<number, { id: number; label: string; full: string; savedLabel: string; series: Map<number, { name: string; games: number }> }>();
-    for (const g of games) {
-      for (const s of [g.home, g.away]) {
-        if (s.clubId !== club.id) continue;
-        const entry = map.get(s.teamId) ?? { id: s.teamId, label: teamLabel(s.teamFull || s.team, club.name), full: s.team, savedLabel: s.teamFull || s.team, series: new Map() };
-        const inSeries = entry.series.get(g.seriesId) ?? { name: g.series, games: 0 };
-        inSeries.games++;
-        entry.series.set(g.seriesId, inSeries);
-        map.set(s.teamId, entry);
-      }
-    }
-    return [...map.values()].sort((a, b) => a.label.localeCompare(b.label, "fr", { numeric: true }));
-  }
-
   private view(detail: ClubDetail) {
     const { seasonId, club, games } = detail;
-    const teams = this.teams(detail);
+    const teams = clubTeams(detail);
     // ?team=52694 or ?team=52694,51626 — any number of teams
     const wanted = (getParam("team") ?? "").split(",");
     const selected = teams.filter((x) => wanted.includes(String(x.id)));
     const ids = selected.map((x) => x.id);
-    const filtered = ids.length ? games.filter((g) => ids.includes(g.home.teamId) || ids.includes(g.away.teamId)) : games;
+    const byTeam = ids.length ? games.filter((g) => ids.includes(g.home.teamId) || ids.includes(g.away.teamId)) : games;
+    // ?series=… — competition IDs of the shown teams.
+    const competitions = competitionsOf(byTeam);
+    const series = chosenCompetitions(competitions, getParam("series"));
+    const filtered = series.length ? byTeam.filter((g) => series.includes(g.seriesId)) : byTeam;
 
     const today = belgianToday();
     const { results, upcoming } = splitGames(filtered, today);
@@ -75,12 +65,27 @@ export class ClubPage extends AppElement {
         label: team.label,
         // Older offline responses did not record the season.
         action: Number.isSafeInteger(seasonId) && seasonId > 0
-          ? favouriteToggle(isTeamFavourite(saved), () => toggleTeamFavourite(saved), "team", team.label)
+          ? favouriteToggle(isTeamFavourite(saved), () => toggleTeamFavourite(saved), "team", { chip: team.label })
           : undefined,
       };
     });
 
+    // Filters belong to the game lists, so they sit under the tabs (and not on the Teams tab).
+    // Team chips choose whose games the page shows, so they sit above the tabs. They stay on the Teams tab
+    // (the tabs would jump otherwise) but do not apply there, so they are disabled.
+    const teamFilter = teams.length > 1 ? html`<div class="team-filter" ?inert=${view === "teams"}>${multiChips(t("team"), t("allTeams"), ids, filters, (v) => {
+      if (v.length || ids.length) {
+        setParams({ team: v.length ? [...v].sort(compareIds).join(",") : null, limit: null });
+      }
+    })}</div>` : nothing;
+    // The competition narrows the game list, so it sits under the tabs.
+    const gameFilters = view === "teams" || competitions.length < 2 ? nothing : html`<div class="list-filters">
+      ${competitionFilter(competitions, series)}
+    </div>`;
+
     const panel = html`
+      ${gameFilters}
+      ${view !== "teams" ? filterCount(view === "upcoming" ? upcoming.length : results.length, true) : nothing}
       ${view === "upcoming" ? ids.length === 1
         ? teamUpcomingSchedule({
             games: upcoming, teamId: ids[0], grouped, teamLink, seriesForms, limit, onMore: more,
@@ -93,22 +98,7 @@ export class ClubPage extends AppElement {
             ${gameList({ games: results, focus, order: "desc", empty: t("noResults"), limit, onMore: more })}`
         : nothing}
       ${view === "teams"
-        ? html`<ul class="list" data-testid="team-list">
-            ${teams.map(
-              (x) => html`<li>
-                ${linkedRow({
-                  href: `/team/${x.id}`,
-                  title: html`${x.label} <span class="row-title-quiet">· ${x.full}</span>`,
-                  subtitle: [...x.series.values()]
-                    .sort((a, b) => b.games - a.games) // league first, friendlies last
-                    .map((s) => s.name)
-                    .join(" · "),
-                  compact: true,
-                  testId: "team-row",
-                })}
-              </li>`,
-            )}
-          </ul>`
+        ? html`<ul class="list" data-testid="team-list">${teamRows(teams)}</ul>`
         : nothing}
     `;
 
@@ -121,14 +111,7 @@ export class ClubPage extends AppElement {
         favouriteToggle(isFav, () => toggleFavourite(club.id)),
       )}
 
-      ${teams.length > 1 && view !== "teams" ? html`
-        ${multiChips(t("team"), t("allTeams"), ids, filters, (v) => {
-          if (v.length || ids.length) {
-            setParams({ team: v.length ? [...v].sort((a, b) => a - b).join(",") : null, limit: null });
-          }
-        })}
-        ${filterCount(view === "upcoming" ? upcoming.length : results.length, true)}
-      ` : nothing}
+      ${teamFilter}
 
       ${segmented<View>("club-views", t("games"), view, [
         { value: "upcoming", label: t("upcoming"), count: upcoming.length },
@@ -143,7 +126,7 @@ export class ClubPage extends AppElement {
         .path=${selected.length === 1
           ? `/ics/team/${selected[0].id}.ics`
           : selected.length
-            ? `/ics/club/${club.id}.ics?teams=${[...ids].sort((a, b) => a - b).join(",")}`
+            ? `/ics/club/${club.id}.ics?teams=${[...ids].sort(compareIds).join(",")}`
             : `/ics/club/${club.id}.ics`}
         .note=${selected.length === 1
           ? t("calendarTextTeam", { team: selected[0].full })

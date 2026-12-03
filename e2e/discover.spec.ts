@@ -387,7 +387,7 @@ test.describe("competition calendar", () => {
     await page.locator(".calendar-card").screenshot({ path: `e2e/screenshots/${info.project.name}/47-series-calendar.png` });
   });
 
-  test("header shows the AWBB logo", async ({ page }) => {
+  test("header shows the BBS logo and name", async ({ page }) => {
     await page.goto("/clubs");
     const img = page.locator(".brand-logo");
     await expect(img).toBeVisible();

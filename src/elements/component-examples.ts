@@ -1,4 +1,4 @@
-import type { Club, Game, Side, Standing } from "../../shared/types";
+import type { Club, Game, Id, Side, Standing } from "../../shared/types";
 
 // Stable examples for the component gallery. Links use ids from the test fixtures.
 export const runners: Club = {
@@ -21,7 +21,7 @@ export const auderghem: Club = {
 };
 export const seriesId = 6291;
 
-function side(club: Club, teamId: number, team: string, score: number | null): Side {
+function side(club: Club, teamId: Id, team: string, score: number | null): Side {
   return {
     teamId,
     team,

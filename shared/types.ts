@@ -2,6 +2,9 @@
 // useful to show are included: the upstream data also carries score-entry PINs,
 // bank details, phone numbers etc. which must never leave the backend.
 
+/** AWBB ids are numbers; Basketbal Vlaanderen ids are GUID strings ("BVBL1049"). See ADR 0011. */
+export type Id = number | string;
+
 export type GameStatus = "scheduled" | "played" | "postponed" | "stopped" | "cancelled";
 
 export interface Season {
@@ -19,7 +22,7 @@ export interface Organization {
 }
 
 export interface Club {
-  id: number;
+  id: Id;
   ref: number | null;
   name: string;
   city: string;
@@ -28,10 +31,12 @@ export interface Club {
   /** Where its teams play: the provincial committee ("Liège"), else "National". */
   league: string;
   logo: string | null;
+  /** A Flemish club's id in AWBB, which also lists clubs playing national competitions. */
+  awbbId?: number;
 }
 
 export interface Series {
-  id: number;
+  id: Id;
   name: string;
   shortName: string;
   competition: string;
@@ -44,12 +49,12 @@ export interface Series {
 }
 
 export interface Side {
-  teamId: number;
+  teamId: Id;
   /** Short team name, e.g. "CRBB The Runners B". */
   team: string;
   /** Full team name incl. category prefix, e.g. "P3D CRBB The Runners B". */
   teamFull: string;
-  clubId: number | null;
+  clubId: Id | null;
   club: string;
   logo: string | null;
   score: number | null;
@@ -60,7 +65,7 @@ export interface Side {
 }
 
 export interface Venue {
-  id: number | null;
+  id: Id | null;
   name: string;
   city: string;
   /** Filled in from the venue list when known. */
@@ -71,12 +76,12 @@ export interface Venue {
 }
 
 export interface Game {
-  id: number;
+  id: Id;
   ref: string;
   date: string; // YYYY-MM-DD, Belgian local date
   time: string | null; // HH:MM, Belgian local time
   status: GameStatus;
-  seriesId: number;
+  seriesId: Id;
   series: string;
   seriesShort: string;
   round: string | null;
@@ -88,9 +93,9 @@ export interface Game {
 
 export interface Standing {
   position: number;
-  teamId: number;
+  teamId: Id;
   team: string;
-  clubId: number | null;
+  clubId: Id | null;
   logo: string | null;
   played: number;
   wins: number;
@@ -103,7 +108,7 @@ export interface Standing {
   form: ("W" | "L" | "D")[];
 }
 
-export type FormByTeam = Partial<Record<number, Standing["form"]>>;
+export type FormByTeam = Partial<Record<Id, Standing["form"]>>;
 
 export interface Meta {
   seasons: Season[];
@@ -117,10 +122,10 @@ export interface ClubDetail {
 }
 
 export interface Team {
-  id: number;
+  id: Id;
   name: string;
   full: string;
-  clubId: number | null;
+  clubId: Id | null;
   club: string;
   logo: string | null;
 }
@@ -129,7 +134,7 @@ export interface TeamDetail {
   seasonId: number;
   team: Team;
   /** Series this team plays in this season (league first, then cups). */
-  series: { id: number; name: string; shortName: string; games: number }[];
+  series: { id: Id; name: string; shortName: string; games: number }[];
   games: Game[];
 }
 

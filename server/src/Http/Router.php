@@ -10,10 +10,13 @@ final class Router
     /** @var list<array{0: string, 1: callable(Request): Response}> */
     private array $routes = [];
 
-    /** `{name}` matches digits; everything else is literal. */
+    /** AWBB ids are numeric; VBL GUIDs start with BVBL (spaces stored as `_`). */
+    public const ID = '\d{1,9}|BVBL[0-9A-Za-z_]{1,40}';
+
+    /** `{name}` matches an id (AWBB digits or a VBL GUID); everything else is literal. */
     public function get(string $pattern, callable $handler): self
     {
-        $regex = '#^' . preg_replace('/\\\{(\w+)\\\}/', '(?P<$1>\d{1,9})', preg_quote($pattern, '#')) . '$#';
+        $regex = '#^' . preg_replace('/\\\{(\w+)\\\}/', '(?P<$1>' . self::ID . ')', preg_quote($pattern, '#')) . '$#';
         $this->routes[] = [$regex, $handler];
         return $this;
     }

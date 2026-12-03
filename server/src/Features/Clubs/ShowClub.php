@@ -4,21 +4,21 @@ declare(strict_types=1);
 
 namespace AwbbFan\Features\Clubs;
 
-use AwbbFan\Awbb\Queries;
+use AwbbFan\Basketball\Catalog;
 use AwbbFan\Http\Request;
 use AwbbFan\Http\Response;
 
 /** GET /api/clubs/{id} — a club and all its games this season. */
 final class ShowClub
 {
-    public function __construct(private readonly Queries $awbb)
+    public function __construct(private readonly Catalog $awbb)
     {
     }
 
     public function __invoke(Request $request): Response
     {
         // Only known clubs reach awbb.be: random ids cost no upstream calls.
-        $club = $this->awbb->club($request->int('id'));
+        $club = $this->awbb->club($request->id('id'));
         if (!$club) {
             return Response::notFound();
         }

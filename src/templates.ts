@@ -1,10 +1,10 @@
 import { appPath } from "./paths";
 // Stateless UI pieces as lit-html template functions.
 
-import { html, nothing, svg, type TemplateResult } from "lit";
+import { html, noChange, nothing, svg, type TemplateResult } from "lit";
 import { ifDefined } from "lit/directives/if-defined.js";
 import { live } from "lit/directives/live.js";
-import type { Club, FormByTeam, Game, Side, Standing } from "../shared/types";
+import type { Club, FormByTeam, Game, Id, Side, Standing } from "../shared/types";
 import type { Loadable } from "./data";
 import { parseColours } from "../shared/colors";
 import { isFlagged, isWinningSide } from "../shared/games";
@@ -18,7 +18,7 @@ import { lang, t } from "./store";
 // ---------- logo ----------
 
 /** Club logo: prebuilt static WebP → server /img fallback → initials. */
-export function logo(clubId: number | null, src: string | null, name: string, size = 28) {
+export function logo(clubId: Id | null, src: string | null, name: string, size = 28) {
   return html`<club-logo .clubId=${clubId} .src=${src} .name=${name} .size=${size}></club-logo>`;
 }
 
@@ -27,13 +27,16 @@ export function logo(clubId: number | null, src: string | null, name: string, si
 const svgIcon = (body: TemplateResult, size = 22) =>
   html`<svg viewBox="0 0 24 24" width=${size} height=${size} fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
 
+/** A club crest (shield): the Clubs icon and the frame of clubs without a logo. */
+export const CREST = "M12 3 4.5 6v5.5c0 4.4 3.1 8.1 7.5 9.5 4.4-1.4 7.5-5.1 7.5-9.5V6z";
 const STAR = "M12 3.6l2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z";
 
 export const icons = {
   star: (filled = false) =>
     html`<svg class="star" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d=${STAR} fill=${filled ? "currentColor" : "none"} stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" /></svg>`,
   home: () => svgIcon(svg`<path d=${STAR} />`),
-  clubs: () => svgIcon(svg`<path d="M12 3 4.5 6v5.5c0 4.4 3.1 8.1 7.5 9.5 4.4-1.4 7.5-5.1 7.5-9.5V6z" />`),
+  clubs: () => svgIcon(svg`<path d=${CREST} />`),
+  jersey: () => svgIcon(svg`<path d="M8.5 3.5c.4 1.9 1.8 3 3.5 3s3.1-1.1 3.5-3l3 1.2v3.6c-1.3.7-2 2-2 3.4v8.8h-9v-8.8c0-1.4-.7-2.7-2-3.4V4.7z" />`, 20),
   trophy: () =>
     svgIcon(svg`<path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H4.5a3 3 0 0 0 3.5 4M16 6h3.5a3 3 0 0 1-3.5 4M12 13v4M8.5 20.5h7M10 17h4l.5 3.5h-5z" />`),
   target: () => svgIcon(svg`<circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="5" /><circle cx="12" cy="12" r="1" />`),
@@ -64,7 +67,7 @@ export const icons = {
 
 // ---------- headings and directory rows ----------
 
-export function clubHeading(club: { id: number | null; logo: string | null; name: string }, title: TemplateResult, details: TemplateResult, action?: TemplateResult) {
+export function clubHeading(club: { id: Id | null; logo: string | null; name: string }, title: TemplateResult, details: TemplateResult, action?: TemplateResult) {
   return html`<header class="club-head">
     ${logo(club.id, club.logo, club.name, 64)}
     <div class="club-head-text">${title}${details}</div>
@@ -93,6 +96,11 @@ export function linkedRow({
   </a>`;
 }
 
+/** A linked row with its own button beside it (a button cannot sit inside the link). */
+export function rowWithAction(row: TemplateResult, action: TemplateResult) {
+  return html`<div class="row-with-action">${row}${action}</div>`;
+}
+
 export function clubRowSubtitle({ city, league }: Club) {
   return [city, city === league ? "" : league].filter(Boolean).join(" · ") || undefined;
 }
@@ -108,11 +116,19 @@ export function clubRowLink(club: Club, testId: string, trailing?: TemplateResul
   });
 }
 
-export function favouriteToggle(active: boolean, toggle: () => void, kind: "club" | "team" = "club", chipLabel?: string) {
-  return html`<button type="button" class=${chipLabel === undefined ? "button favourite-toggle" : "chip-favourite"} aria-pressed=${active}
-    aria-label=${chipLabel === undefined ? t(kind === "team" ? "favouriteTeam" : "favouriteClub") : t("favouriteNamedTeam", { team: chipLabel })}
+/**
+ * Star toggle. `chip` renders it inside a team chip; `name` names the club or team
+ * for screen readers where several toggles share a screen.
+ */
+export function favouriteToggle(active: boolean, toggle: () => void, kind: "club" | "team" = "club", { chip, name }: { chip?: string; name?: string } = {}) {
+  const named = chip ?? name;
+  const label = named === undefined
+    ? t(kind === "team" ? "favouriteTeam" : "favouriteClub")
+    : kind === "team" ? t("favouriteNamedTeam", { team: named }) : t("favouriteNamedClub", { club: named });
+  return html`<button type="button" class=${chip === undefined ? "button favourite-toggle" : "chip-favourite"} aria-pressed=${active}
+    aria-label=${label}
     title=${t(active ? "removeFavourite" : kind === "team" ? "saveTeam" : "setFavourite")}
-    @click=${toggle} data-testid=${chipLabel === undefined ? "favourite-toggle" : "team-filter-favourite"}>${icons.star(active)}</button>`;
+    @click=${toggle} data-testid=${chip === undefined ? "favourite-toggle" : "team-filter-favourite"}>${icons.star(active)}</button>`;
 }
 
 // ---------- loading / error ----------
@@ -247,13 +263,16 @@ export const showMoreButton = (onMore: () => void) =>
     requestAnimationFrame(() => list?.querySelectorAll<HTMLAnchorElement>(".game-link")[firstNew]?.focus());
   }}>${t("showMore")}</button>`;
 
-export function searchField(value: string, placeholder: string, onInput: (v: string) => void) {
+export function searchField(value: string | undefined, placeholder: string, onInput: (value: string, input: HTMLInputElement) => void) {
   return html`<label class="search">
     ${icons.search()}
     <input
       type="search"
-      .value=${live(value)}
-      @input=${(e: Event) => onInput((e.target as HTMLInputElement).value)}
+      .value=${value === undefined ? noChange : live(value)}
+      @input=${(e: Event) => {
+        const input = e.currentTarget as HTMLInputElement;
+        onInput(input.value, input);
+      }}
       placeholder=${placeholder}
       aria-label=${placeholder}
       autocomplete="off"
@@ -273,8 +292,8 @@ export const normalize = (s: string) =>
 
 /** Highlight: clubs (club pages, favourites) or one team (team and match pages). */
 export interface Focus {
-  clubIds?: number[];
-  teamId?: number | null;
+  clubIds?: Id[];
+  teamId?: Id | null;
 }
 
 const isFocus = (side: Side, f: Focus) =>
@@ -377,7 +396,7 @@ export function gameList(opts: {
   timeColumn?: boolean;
   dateInCard?: boolean;
   standings?: Standing[];
-  seriesForms?: ReadonlyMap<number, FormByTeam>;
+  seriesForms?: ReadonlyMap<Id, FormByTeam>;
   limit: number;
   onMore: () => void;
 }) {
@@ -505,7 +524,7 @@ export function standingsTable(rows: Standing[], focus: Focus = {}) {
 }
 
 export function standingsView(
-  rows: Standing[], games: Game[], seriesId: number, focus: Focus, showStats: boolean, onChange: (show: boolean) => void,
+  rows: Standing[], games: Game[], seriesId: Id, focus: Focus, showStats: boolean, onChange: (show: boolean) => void,
 ) {
   if (!rows.length) return standingsTable(rows, focus);
   return html`<div class="standings-view">
@@ -549,7 +568,7 @@ function showStatHelp(event: Event, title: Key, ...help: Key[]) {
   dialog.showModal();
 }
 
-function standingsStats(rows: Standing[], games: Game[], seriesId: number, focus: Focus) {
+function standingsStats(rows: Standing[], games: Game[], seriesId: Id, focus: Focus) {
   const scoring = seriesScoring(games, seriesId);
   const number = new Intl.NumberFormat(LOCALES[lang.get()], { maximumFractionDigits: 1 });
   const percent = new Intl.NumberFormat(LOCALES[lang.get()], { style: "percent", maximumFractionDigits: 1 });

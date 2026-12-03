@@ -4,8 +4,9 @@ declare(strict_types=1);
 
 namespace AwbbFan\Features\Calendar;
 
-use AwbbFan\Awbb\Queries;
+use AwbbFan\Basketball\Catalog;
 use AwbbFan\Http\Request;
+use AwbbFan\Http\Router;
 use AwbbFan\Http\Response;
 
 /**
@@ -15,20 +16,20 @@ use AwbbFan\Http\Response;
 final class CalendarFeed
 {
     public function __construct(
-        private readonly Queries $awbb,
+        private readonly Catalog $awbb,
         private readonly string $kind,
     ) {
     }
 
     public function __invoke(Request $request): Response
     {
-        $id = $request->int('id');
+        $id = $request->id('id');
         $lang = Words::parseLang($request->query('lang'));
         $standings = [];
         $pool = null;
 
         if ($this->kind === 'series' || $this->kind === 'game') {
-            $seriesId = $this->kind === 'game' ? $request->int('seriesId') : $id;
+            $seriesId = $this->kind === 'game' ? $request->id('seriesId') : $id;
             $series = $this->awbb->series($seriesId);
             if (!$series) {
                 return Response::text('Not found', 404);
@@ -58,7 +59,7 @@ final class CalendarFeed
                 }
                 $name = $club['name'];
                 $games = $pool = $this->awbb->clubGames($id, $season);
-                $teams = array_map('intval', array_filter(explode(',', $request->query('teams') ?? ''), 'ctype_digit'));
+                $teams = array_map(fn ($t) => ctype_digit($t) ? (int) $t : $t, array_filter(explode(',', $request->query('teams') ?? ''), fn ($t) => preg_match('/^(?:' . Router::ID . ')$/', $t) === 1));
                 if ($teams) {
                     $games = array_values(array_filter($games, fn ($g) => in_array($g['home']['teamId'], $teams, true) || in_array($g['away']['teamId'], $teams, true)));
                 }
@@ -74,7 +75,7 @@ final class CalendarFeed
         $body = IcsWriter::calendar($name, $this->awbb->withVenues($games), $lang, $request->origin, $seriesById, $standings, $pool);
         return new Response(200, $body, [
             'Content-Type' => 'text/calendar; charset=utf-8',
-            'Content-Disposition' => "inline; filename=\"awbb-{$this->kind}-$id.ics\"",
+            'Content-Disposition' => "inline; filename=\"bbs-{$this->kind}-$id.ics\"",
             'Cache-Control' => 'public, max-age=900',
         ]);
     }

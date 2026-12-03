@@ -1,8 +1,8 @@
-import { isBeforeMatch } from "../shared/games";
-import type { Game, Side } from "../shared/types";
+import { compareIds, isBeforeMatch } from "../shared/games";
+import type { Game, Id, Side } from "../shared/types";
 
 type Result = {
-  id: number;
+  id: Id;
   date: string;
   atHome: boolean;
   scored: number;
@@ -25,8 +25,8 @@ function averageMargin(rows: Comparison[], side: "home" | "away") {
 
 export function commonOpponents(match: Game, games: Game[]) {
   const teams = [match.home.teamId, match.away.teamId];
-  const seen = new Set<number>();
-  const byOpponent = new Map<number, Comparison>();
+  const seen = new Set<Id>();
+  const byOpponent = new Map<Id, Comparison>();
 
   for (const game of games) {
     if (seen.has(game.id) || game.seriesId !== match.seriesId || game.status !== "played" || !isBeforeMatch(game, match)) continue;
@@ -36,7 +36,7 @@ export function commonOpponents(match: Game, games: Game[]) {
     const atHome = teams.includes(home.teamId);
     const team = atHome ? home : away;
     const opponent = atHome ? away : home;
-    if (!teams.includes(team.teamId) || teams.includes(opponent.teamId) || opponent.teamId <= 0) continue;
+    if (!teams.includes(team.teamId) || teams.includes(opponent.teamId) || !opponent.teamId) continue;
 
     seen.add(game.id);
     const row = byOpponent.get(opponent.teamId) ?? { opponent, home: [], away: [] };
@@ -53,8 +53,8 @@ export function commonOpponents(match: Game, games: Game[]) {
     .filter((row) => row.home.length && row.away.length)
     .sort((a, b) => a.opponent.team.localeCompare(b.opponent.team));
   for (const { home, away } of rows) {
-    home.sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id);
-    away.sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id);
+    home.sort((a, b) => a.date.localeCompare(b.date) || compareIds(a.id, b.id));
+    away.sort((a, b) => a.date.localeCompare(b.date) || compareIds(a.id, b.id));
   }
   const summary = rows.length >= 3
     ? { home: averageMargin(rows, "home"), away: averageMargin(rows, "away") }

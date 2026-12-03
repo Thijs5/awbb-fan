@@ -1,7 +1,7 @@
 // Frontend helpers. Backend logic (mapping, calendar, cache) is tested in server/tests.
 import { describe, expect, it } from "vitest";
 import { parseColours } from "../shared/colors";
-import { meetings } from "../shared/games";
+import { meetings, parseId } from "../shared/games";
 import type { Game } from "../shared/types";
 import { initials, teamLabel } from "../src/format";
 import { kitColourLabel } from "../src/kit-colours";
@@ -117,5 +117,16 @@ describe("series achievements", () => {
     expect(inverse.defense.map(({ stats }) => stats.allowed)).toEqual([70, 70]);
     expect(inverse.streak.map(({ stats }) => stats.longestLosingStreak)).toEqual([2, 2]);
     expect(inverse.result.map(({ stats }) => stats.biggestLoss?.score)).toEqual(["60–80", "60–80"]);
+  });
+});
+
+describe("parseId", () => {
+  it("reads AWBB numbers and VBL GUIDs, including lower-case letters", () => {
+    expect(parseId("263089")).toBe(263089);
+    expect(parseId("BVBL1049HSE__1")).toBe("BVBL1049HSE__1");
+    expect(parseId("BVBL26279180ORBBSH__Za")).toBe("BVBL26279180ORBBSH__Za");
+  });
+  it("rejects anything else", () => {
+    for (const value of ["0", "abc", "BVBL1049/..", "bvbl1049", "BVBL", "1".repeat(10)]) expect(parseId(value)).toBeNull();
   });
 });

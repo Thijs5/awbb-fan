@@ -8,6 +8,9 @@ import "@fontsource/barlow-condensed/700.css";
 import "./tokens.css";
 import "./styles.css";
 import "./elements/awbb-app";
+import { startAnalytics } from "./analytics";
 import { startPwa } from "./pwa";
+import { route } from "./router";
 
 startPwa();
+startAnalytics(route);

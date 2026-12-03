@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace AwbbFan\Features\Share;
 
 use AwbbFan\Awbb\Game;
-use AwbbFan\Awbb\Queries;
+use AwbbFan\Basketball\Catalog;
 use AwbbFan\Http\Request;
 use AwbbFan\Http\Response;
 use AwbbFan\Infrastructure\UpstreamError;
@@ -13,11 +13,11 @@ use AwbbFan\Infrastructure\UpstreamError;
 /** Serves the initial HTML metadata and the JPEG drawn from the same public preview data. */
 final class ShowPage
 {
-    private const NAME = 'AWBB Basket';
-    private const DESCRIPTION = 'Matchs, scores, classements et calendriers du basket en Wallonie et à Bruxelles.';
+    private const NAME = 'BBS · Belgium Basket Scores';
+    private const DESCRIPTION = 'Matchs, scores, classements et calendriers du basket belge.';
 
     public function __construct(
-        private readonly Queries $awbb,
+        private readonly Catalog $awbb,
         private readonly PreviewImage $image,
         private readonly string $index,
     ) {
@@ -28,11 +28,13 @@ final class ShowPage
         $imagePath = $request->params['image'] ?? null;
         $path = $imagePath ?? (trim($request->path, '/') ?: 'home');
         $kind = explode('/', $path, 2)[0];
-        $id = (int) ($request->params['seriesId'] ?? $request->params['id'] ?? 0);
+        $param = (string) ($request->params['seriesId'] ?? $request->params['id'] ?? '0');
+        $id = ctype_digit($param) ? (int) $param : $param;
+        $game = (string) ($request->params['game'] ?? '0');
         try {
-            $card = $this->details($kind, $id, (int) ($request->params['game'] ?? 0));
+            $card = $this->details($kind, $id, ctype_digit($game) ? (int) $game : $game);
         } catch (UpstreamError $e) {
-            error_log('awbb-fan: social preview: ' . $e->getMessage());
+            error_log('bbs: social preview: ' . $e->getMessage());
             $card = null;
         }
 
@@ -64,7 +66,7 @@ final class ShowPage
             'og:image:type' => 'image/jpeg',
             'og:image:width' => (string) PreviewImage::WIDTH,
             'og:image:height' => (string) PreviewImage::HEIGHT,
-            'og:image:alt' => $dynamic ? ($card['alt'] ?? $card['title']) : 'AWBB Basket · Basket en Wallonie et à Bruxelles',
+            'og:image:alt' => $dynamic ? ($card['alt'] ?? $card['title']) : 'BBS · Belgium Basket Scores',
             'twitter:card' => 'summary_large_image',
         ];
         $tags = [];
@@ -80,19 +82,19 @@ final class ShowPage
         ]);
     }
 
-    private function details(string $kind, int $id, int $gameId): ?array
+    private function details(string $kind, int|string $id, int|string $gameId): ?array
     {
         return match ($kind) {
             'home' => ['title' => self::NAME, 'description' => self::DESCRIPTION, 'artTitle' => 'Favoris', 'context' => 'Matchs · Scores · Classements'],
-            'search' => ['title' => 'Recherche AWBB', 'description' => 'Retrouvez un club ou une équipe.', 'artTitle' => 'Recherche', 'context' => 'Clubs et équipes'],
-            'components' => ['title' => 'Composants AWBB', 'description' => 'Galerie des composants de l’application.', 'artTitle' => 'Composants', 'context' => 'Cartes et éléments de l’application'],
+            'search' => ['title' => 'Recherche · BBS', 'description' => 'Retrouvez un club ou une équipe.', 'artTitle' => 'Recherche', 'context' => 'Clubs et équipes'],
+            'components' => ['title' => 'Composants · BBS', 'description' => 'Galerie des composants de l’application.', 'artTitle' => 'Composants', 'context' => 'Cartes et éléments de l’application'],
             'clubs' => [
-                'title' => 'Clubs de basket AWBB',
+                'title' => 'Clubs de basket belges',
                 'description' => 'Retrouvez les clubs, leurs équipes et leurs calendriers.',
                 'rows' => array_map($this->clubRow(...), array_slice($this->awbb->clubs(), 0, 2)),
             ],
             'competitions' => [
-                'title' => 'Compétitions AWBB',
+                'title' => 'Compétitions de basket belges',
                 'description' => 'Retrouvez les classements, les résultats et les prochains matchs.',
                 'rows' => $this->competitionRows(),
             ],
@@ -124,7 +126,7 @@ final class ShowPage
         return array_values($rows);
     }
 
-    private function club(int $id): ?array
+    private function club(int|string $id): ?array
     {
         $club = $this->awbb->club($id);
         if (!$club) {
@@ -138,7 +140,7 @@ final class ShowPage
         ];
     }
 
-    private function team(int $id): ?array
+    private function team(int|string $id): ?array
     {
         $games = $this->awbb->teamGames($id, $this->awbb->currentSeasonId());
         if (!$games) {
@@ -157,7 +159,7 @@ final class ShowPage
         ];
     }
 
-    private function series(int $id): ?array
+    private function series(int|string $id): ?array
     {
         $series = $this->awbb->series($id);
         if (!$series) {
@@ -171,7 +173,7 @@ final class ShowPage
         ];
     }
 
-    private function matchDetails(int $seriesId, int $gameId): ?array
+    private function matchDetails(int|string $seriesId, int|string $gameId): ?array
     {
         if ($this->awbb->series($seriesId) === null) {
             return null;
@@ -213,7 +215,7 @@ final class ShowPage
         ];
         return [
             'title' => $title,
-            'imageTitle' => 'Match AWBB',
+            'imageTitle' => 'Match',
             'description' => $description,
             'fallbackDescription' => implode(' · ', array_filter([$status, $date, $game['series'], $venue])),
             'alt' => implode(' · ', array_filter([$title, $date, $game['series'], $description])),

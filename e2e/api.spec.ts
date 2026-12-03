@@ -131,7 +131,7 @@ test.describe("service worker", () => {
   });
 });
 
-test.describe("upstream calls to awbb.be", () => {
+test.describe("upstream calls to AWBB", () => {
   test.beforeEach(({}, info) => test.skip(info.project.name !== "desktop", "runs once"));
 
   const stats = async (request: import("@playwright/test").APIRequestContext) =>

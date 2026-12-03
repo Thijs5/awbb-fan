@@ -43,6 +43,7 @@ jobs:
       - name: Build the release for /awbb
         env:
           AWBB_BASE: /awbb/
+          VITE_GOATCOUNTER_URL: ${{ vars.GOATCOUNTER_URL }}
         run: |
           npm ci
           npm run build

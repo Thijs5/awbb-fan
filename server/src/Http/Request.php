@@ -47,6 +47,13 @@ final class Request
         return (int) $this->params[$param];
     }
 
+    /** An AWBB id (int) or a VBL GUID (string), as matched by the router. */
+    public function id(string $param): int|string
+    {
+        $v = (string) $this->params[$param];
+        return ctype_digit($v) ? (int) $v : $v;
+    }
+
     public function query(string $name): ?string
     {
         $v = $this->query[$name] ?? null;

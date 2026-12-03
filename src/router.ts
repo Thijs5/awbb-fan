@@ -75,5 +75,5 @@ export function interceptLinks(root: HTMLElement) {
 }
 
 export function setTitle(title: string | null) {
-  document.title = title ? `${title} · AWBB` : "AWBB";
+  document.title = title ? `${title} · BBS` : "BBS · Belgium Basket Scores";
 }

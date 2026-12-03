@@ -1,10 +1,10 @@
 import type { ReactiveControllerHost } from "lit";
-import type { FormByTeam, Game } from "../shared/types";
+import type { FormByTeam, Game, Id } from "../shared/types";
 import { api, Data } from "./data";
 
 /** Load form independently so fixtures remain usable while standings load. */
 export class UpcomingForm {
-  private requests = new Map<number, Data<FormByTeam>>();
+  private requests = new Map<Id, Data<FormByTeam>>();
 
   constructor(private host: ReactiveControllerHost) {}
 
@@ -16,7 +16,7 @@ export class UpcomingForm {
       this.host.removeController(request);
       this.requests.delete(id);
     }
-    const forms = new Map<number, FormByTeam>();
+    const forms = new Map<Id, FormByTeam>();
     for (const id of seriesIds) {
       let request = this.requests.get(id);
       if (!request) {

@@ -194,6 +194,38 @@ test.describe("favourite teams", () => {
     await expect(page.getByRole("tab", { name: /Résultats/ })).toHaveAttribute("aria-selected", "true");
   });
 
+  test("saved clubs and teams can be removed from the favourites list", async ({ page }, info) => {
+    await page.addInitScript(({ club, team }) => {
+      if (localStorage.getItem("favouriteClubs") === null) localStorage.setItem("favouriteClubs", JSON.stringify([club, 1282]));
+      if (localStorage.getItem("favouriteTeams") === null) localStorage.setItem("favouriteTeams", JSON.stringify([team]));
+    }, { club: CLUB, team: { seasonId: 75, teamId: TEAM, clubId: CLUB, label: teamLabel } });
+    await page.goto("/");
+    const clubs = page.getByRole("region", { name: "Clubs" });
+    const teams = page.getByRole("region", { name: "Équipes" });
+    await expect(clubs.getByTestId("favourite-club")).toHaveCount(2);
+    await expect(teams.getByTestId("favourite-team")).toBeVisible();
+    // Each button names its club, so screen readers can tell them apart.
+    const removeClub = clubs.getByRole("button", { name: /^Club favori / }).first();
+    await expect(clubs.getByRole("button", { name: "Club favori RBC Auderghem" })).toBeVisible();
+    await expect(removeClub).toHaveAttribute("aria-pressed", "true");
+    await expect(removeClub).toHaveAttribute("title", "Retirer des favoris");
+    if (isDesktop(info)) await removeClub.hover();
+    await shot(page, info, "59-favourites-remove-buttons", { fullPage: false });
+
+    await removeClub.click();
+    await expect(clubs.getByTestId("favourite-club")).toHaveCount(1);
+    await expect(clubs.getByTestId("favourite-club")).toContainText("RBC Auderghem");
+    expect(await page.evaluate(() => localStorage.getItem("favouriteClubs"))).toBe("[1282]");
+
+    await teams.getByRole("button", { name: `Équipe favorite ${teamLabel}` }).click();
+    await expect(page.getByRole("region", { name: "Équipes" })).toHaveCount(0);
+    expect(await page.evaluate(() => localStorage.getItem("favouriteTeams"))).toBe("[]");
+    await shot(page, info, "59b-favourites-after-remove", { fullPage: false });
+
+    await page.getByRole("region", { name: "Clubs" }).getByRole("button", { name: "Club favori" }).click();
+    await expect(page.getByRole("heading", { name: "Pas encore de favoris" })).toBeVisible();
+  });
+
   test("a past-season favourite can be removed or used to find the club’s current teams", async ({ page }, info) => {
     await page.addInitScript((saved) => {
       if (localStorage.getItem("favouriteTeams") === null) localStorage.setItem("favouriteTeams", JSON.stringify([saved]));
@@ -232,7 +264,7 @@ test.describe("favourite teams", () => {
 test.describe("quick search", () => {
   test.use({ fav: CLUB });
 
-  test("find a club by name or town, jump to its teams", async ({ page }, info) => {
+  test("find a club by name or town, open it in place to see its teams", async ({ page }, info) => {
     await page.goto(`/series/${SERIES}`);
     await page.getByTestId("search-button").click();
     await expect(page).toHaveURL(/\/search$/);
@@ -243,8 +275,8 @@ test.describe("quick search", () => {
     await expect(page.getByTestId("search-result").first()).toContainText("RBC Auderghem");
     await shot(page, info, "52-search-results", { fullPage: false });
     if (isDesktop(info)) {
-      await page.getByTestId("search-teams").first().hover();
-      await shot(page, info, "52b-hover-search-teams", { fullPage: false });
+      await page.getByTestId("search-result").first().hover();
+      await shot(page, info, "52b-hover-search-result", { fullPage: false });
     }
 
     // by town
@@ -252,9 +284,31 @@ test.describe("quick search", () => {
     await expect(page.getByTestId("search-result").filter({ hasText: "CRBB The Runners" })).toHaveCount(1);
 
     await page.getByRole("searchbox").fill("auder");
-    await page.getByTestId("search-teams").first().click();
-    await expect(page).toHaveURL(new RegExp(`/club/${AUDERGHEM}\\?view=teams$`));
-    await expect(page.getByRole("tab", { name: /Équipes/ })).toHaveAttribute("aria-selected", "true");
+    const result = page.getByTestId("search-result").first();
+    await result.click();
+    const teams = page.getByTestId("search-teams");
+    await expect(teams.getByTestId("team-row").first()).toBeVisible();
+    await expect(page.locator(".club-disclosure").first()).toHaveAttribute("open", "");
+    await shot(page, info, "52c-search-result-open", { fullPage: false });
+    if (isDesktop(info)) {
+      await teams.getByTestId("team-row").first().hover();
+      await shot(page, info, "52d-hover-search-team", { fullPage: false });
+    }
+
+    // Closing hides the teams; the club page is one tap away when open.
+    await result.click();
+    await expect(teams).toHaveCount(0);
+    await result.press("Enter");
+    await teams.getByTestId("search-open-club").click();
+    await expect(page).toHaveURL(`/club/${AUDERGHEM}`);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("RBC Auderghem");
+  });
+
+  test("a club without teams this season opens its page directly", async ({ page }) => {
+    await page.goto("/search");
+    await page.getByRole("searchbox").fill("Intercorporation"); // no games in the fixtures
+    await page.getByTestId("search-result").first().click();
+    await expect(page).toHaveURL("/club/1306");
   });
 
   test("no match", async ({ page }) => {

@@ -96,10 +96,16 @@ h3 {
 .brand {
   display: flex;
   align-items: center;
+  gap: 8px;
+  color: var(--ink);
+  text-decoration: none;
 }
 .brand-logo {
   display: block;
-  filter: url("#brand-white-key");
+}
+.brand-name {
+  font: 800 24px/1 "Barlow Condensed", sans-serif;
+  letter-spacing: 0.02em;
 }
 
 .topnav {
@@ -341,16 +347,26 @@ main {
   padding: 2px;
 }
 .logo-initials {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: var(--surface-2);
-  box-shadow: inset 0 0 0 1px var(--line);
   color: var(--muted);
-  font-weight: 600;
+  font-weight: 700;
   letter-spacing: 0.02em;
-  border-radius: 50%;
   line-height: 1;
+}
+.logo-initials svg {
+  position: absolute;
+  inset: 0;
+  fill: var(--surface-2);
+  stroke: var(--line-strong);
+  stroke-width: 1.2;
+  stroke-linejoin: round;
+}
+.logo-initials > span {
+  position: relative;
+  margin-block-start: -6%; /* optical centre of the shield sits high */
 }
 
 /* ---------- buttons ---------- */
@@ -391,6 +407,18 @@ main {
   background: var(--accent-hover);
   border-color: var(--accent-hover);
 }
+}
+.button.button-quiet {
+  border: 0;
+  background: transparent;
+}
+@media (hover: hover) {
+  .button.button-quiet:hover {
+    background: var(--surface-2);
+  }
+}
+.button.button-quiet:active {
+  background: var(--press);
 }
 .button.favourite-toggle {
   flex: none;
@@ -641,6 +669,32 @@ main {
 
 /* ---------- search ---------- */
 
+.team-filter {
+  margin-block-end: var(--space-4);
+}
+.team-filter[inert] {
+  opacity: 0.4;
+}
+.list-filters {
+  display: grid;
+  gap: var(--space-3);
+  margin-block-end: var(--space-4);
+}
+.competition-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: var(--space-2);
+  max-width: 100%;
+}
+.competition-chip span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.competition-chip .chevron {
+  flex: none;
+  transform: rotate(90deg);
+}
 .search {
   display: flex;
   align-items: center;
@@ -739,6 +793,52 @@ a.row:active {
 .row-fav {
   color: var(--accent);
   display: flex;
+}
+.row-with-action {
+  display: flex;
+  align-items: center;
+}
+.row-with-action > .row {
+  flex: 1;
+  min-width: 0;
+}
+.row-with-action > .favourite-toggle {
+  margin-right: 10px;
+}
+/* In lists the star is a quiet round icon button: no border, a soft accent disc that darkens on hover and press. */
+.list .button.favourite-toggle {
+  width: 40px;
+  min-height: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent);
+  box-shadow: none;
+  position: relative;
+  transition: background-color 120ms ease, transform 120ms ease;
+}
+.list .button.favourite-toggle::before {
+  content: "";
+  position: absolute;
+  inset: -2px; /* 44px touch target around the 40px disc */
+}
+@media (hover: hover) {
+  .list .button.favourite-toggle:hover {
+    background: color-mix(in srgb, var(--accent-soft), var(--accent) 14%);
+  }
+}
+.list .button.favourite-toggle:active {
+  background: color-mix(in srgb, var(--accent-soft), var(--accent) 24%);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .list .button.favourite-toggle:active {
+    transform: scale(0.94);
+  }
+}
+.list .favourite-toggle .star {
+  width: 20px;
+  height: 20px;
 }
 
 .group {
@@ -1359,7 +1459,8 @@ a.row:active {
 .stat-help-trigger:focus-visible {
   outline-offset: -2px;
 }
-.stat-help {
+.stat-help,
+.competition-dialog {
   width: min(400px, calc(100% - 2 * var(--gutter)));
   max-height: calc(100% - 2 * var(--gutter));
   padding: var(--space-4);
@@ -1369,7 +1470,8 @@ a.row:active {
   color: var(--ink);
   box-shadow: var(--shadow);
 }
-.stat-help::backdrop {
+.stat-help::backdrop,
+.competition-dialog::backdrop {
   background: rgb(0 0 0 / 42%);
 }
 .stat-help h3 {
@@ -1382,6 +1484,107 @@ a.row:active {
 .stat-help form {
   display: flex;
   justify-content: flex-end;
+}
+.competition-dialog {
+  width: min(460px, calc(100% - 2 * var(--gutter)));
+  padding: 0;
+  overflow: hidden;
+}
+.competition-dialog form {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  block-size: var(--competition-form-height, auto);
+  max-block-size: min(660px, calc(100dvh - 2 * var(--gutter) - 2px));
+}
+.competition-dialog-head,
+.competition-dialog-actions {
+  padding: var(--space-3) var(--space-4);
+  gap: var(--space-3);
+}
+.competition-dialog-head {
+  display: grid;
+  border-bottom: 1px solid var(--line);
+}
+.competition-dialog-title {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+.competition-dialog-head h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 24px;
+}
+.competition-dialog-head p {
+  margin: 0;
+}
+.competition-close {
+  flex: none;
+  width: 44px;
+  padding: 0;
+}
+.competition-options {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-inline: var(--space-4);
+}
+.competition-no-results {
+  margin: 0;
+  padding: var(--space-4) var(--space-2);
+}
+.competition-option:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 44px;
+  padding: var(--space-2);
+  cursor: pointer;
+}
+.competition-option:not([hidden]) ~ .competition-option:not([hidden]) {
+  border-top: 1px solid var(--line);
+}
+.competition-option input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+.competition-option span {
+  overflow-wrap: anywhere;
+}
+@media (hover: hover) {
+  .competition-option:hover {
+    background: var(--surface-2);
+  }
+}
+.competition-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  border-top: 1px solid var(--line);
+}
+@media (width < 760px) {
+  .competition-dialog {
+    inset: 0;
+    width: 100%;
+    max-width: none;
+    height: 100dvh;
+    max-height: none;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+  }
+  .competition-dialog form {
+    block-size: 100%;
+    max-block-size: none;
+  }
+  .competition-dialog-head {
+    padding-block-start: max(var(--space-3), env(safe-area-inset-top));
+  }
+  .competition-dialog-actions {
+    padding-block-end: max(var(--space-3), env(safe-area-inset-bottom));
+  }
 }
 .stats-margin {
   font-weight: 700;
@@ -2148,32 +2351,61 @@ club-logo {
 
 /* ---------- search results ---------- */
 
-.result-row {
-  display: flex;
-  align-items: stretch;
-}
-.result-row > .row {
-  flex: 1;
-  min-width: 0;
-}
-.result-row .row-title {
+.search-results .row-title {
   white-space: normal;
   overflow-wrap: anywhere;
 }
-.result-teams {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  padding: 0 10px 0 12px;
-  border-left: 1px solid var(--line);
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--accent);
-  text-decoration: none;
+.club-disclosure > summary {
+  cursor: pointer;
+  list-style: none;
+}
+.club-disclosure > summary::-webkit-details-marker {
+  display: none;
 }
 @media (hover: hover) {
-  .result-teams:hover {
+  .club-disclosure > summary:hover {
     background: var(--hover);
   }
+}
+.disclosure-chevron {
+  display: inline-flex;
+  color: var(--muted);
+  transform: rotate(90deg);
+}
+.club-disclosure[open] .disclosure-chevron {
+  transform: rotate(-90deg);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .disclosure-chevron {
+    transition: transform 150ms ease;
+  }
+}
+.club-disclosure-body {
+  border-top: 1px solid var(--line);
+  background: var(--surface-2);
+}
+.club-disclosure-body .state {
+  padding-block: var(--space-4);
+}
+/* An icon in a row's logo column, for rows that are not a club or team. */
+.row-icon {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--hover);
+  color: var(--muted);
+}
+.list.list-nested {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+  margin: 0;
+}
+.list-nested .row:not(:has(.row-icon)) {
+  padding-inline-start: 62px;
 }

@@ -1,3 +1,4 @@
+import type { Id } from "../shared/types";
 import type { ReactiveController, ReactiveControllerHost } from "lit";
 import { appPath } from "./paths";
 
@@ -140,9 +141,9 @@ export class Data<T> implements ReactiveController {
 export const api = {
   meta: appPath("/api/meta"),
   clubs: appPath("/api/clubs"),
-  club: (id: number) => appPath(`/api/clubs/${id}`),
-  team: (id: number) => appPath(`/api/teams/${id}`),
+  club: (id: Id) => appPath(`/api/clubs/${id}`),
+  team: (id: Id) => appPath(`/api/teams/${id}`),
   seriesList: appPath("/api/series"),
-  series: (id: number) => appPath(`/api/series/${id}`),
-  seriesForm: (id: number) => appPath(`/api/series/${id}/form`),
+  series: (id: Id) => appPath(`/api/series/${id}`),
+  seriesForm: (id: Id) => appPath(`/api/series/${id}/form`),
 };

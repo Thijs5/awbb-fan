@@ -1,6 +1,8 @@
+import type { Id } from "../../shared/types";
 import { LitElement, html } from "lit";
 import { initials } from "../format";
 import { appPath } from "../paths";
+import { CREST } from "../templates";
 
 export class ClubLogo extends LitElement {
   static properties = {
@@ -11,7 +13,7 @@ export class ClubLogo extends LitElement {
     step: { state: true },
   };
 
-  clubId: number | null = null;
+  clubId: Id | null = null;
   src: string | null = null;
   name = "";
   size = 28;
@@ -28,7 +30,8 @@ export class ClubLogo extends LitElement {
 
   private sources(): string[] {
     return [
-      this.clubId ? appPath(`/logos/${this.clubId}.webp`) : null,
+      // Prebuilt crests exist for AWBB clubs only (numeric ids).
+      typeof this.clubId === "number" ? appPath(`/logos/${this.clubId}.webp`) : null,
       this.src ? appPath(this.src) : null,
     ].filter((source): source is string => source !== null);
   }
@@ -37,8 +40,11 @@ export class ClubLogo extends LitElement {
     const size = this.size;
     const source = this.sources()[this.step];
     if (!source) {
-      const font = Math.max(9, Math.round(size * 0.36));
-      return html`<span class="logo logo-initials" style="width:${size}px;height:${size}px;font-size:${font}px" aria-hidden="true">${initials(this.name)}</span>`;
+      // Initials on a crest, so a club without a logo still reads as a club.
+      const font = Math.max(8, Math.round(size * 0.3));
+      return html`<span class="logo logo-initials" style="width:${size}px;height:${size}px;font-size:${font}px" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width=${size} height=${size}><path d=${CREST} /></svg><span>${initials(this.name)}</span>
+      </span>`;
     }
     return html`<img
       class="logo"
