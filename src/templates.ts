@@ -149,7 +149,7 @@ export function favouriteSettingsControl(
         button.focus({ preventScroll: true });
         dialog.showModal();
       }}>${icons.settings()}</button>
-    <dialog class="favourite-editor" id=${id} aria-labelledby=${id + "-title"} aria-describedby=${id + "-name"}>
+    <dialog class="modal favourite-editor" id=${id} aria-labelledby=${id + "-title"} aria-describedby=${id + "-name"}>
       <form method="dialog" @submit=${(event: SubmitEvent) => {
         event.preventDefault();
         const form = event.currentTarget as HTMLFormElement;
@@ -696,7 +696,7 @@ function standingsStats(rows: Standing[], games: Game[], seriesId: Id, focus: Fo
     </div>
     <p class="standings-hint muted small">${t("statsScroll")}</p>
     ${achievements(rows, scoring, number, nameOf)}
-    <dialog class="stat-help" id="stat-help" aria-labelledby="stat-help-title" aria-describedby="stat-help-text">
+    <dialog class="modal stat-help" id="stat-help" aria-labelledby="stat-help-title" aria-describedby="stat-help-text">
       <h3 id="stat-help-title"></h3>
       <p id="stat-help-text"></p>
       <form method="dialog"><button class="button" autofocus>${t("close")}</button></form>

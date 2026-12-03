@@ -97,6 +97,7 @@ test("the component gallery uses interactive examples and the app theme", async 
   const dialog = page.getByRole("dialog", { name: "Compétitions" });
   const options = dialog.getByRole("checkbox");
   const showAll = dialog.getByRole("button", { name: "Voir tout", exact: true });
+  if (!isDesktop(info)) expect(await dialog.boundingBox()).toEqual({ x: 0, y: 0, ...page.viewportSize()! });
   await expect(options).toHaveCount(3);
   await expect(showAll).toBeVisible();
   for (const option of await options.all()) await option.check();

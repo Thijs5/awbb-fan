@@ -99,6 +99,7 @@ test("series statistics and pre-match comparison fit phone and desktop layouts",
   const dialog = page.getByRole("dialog", { name: "Écart moyen" });
   await expect(dialog).toContainText("divisé par le nombre de matchs");
   await expect(dialog.getByRole("button", { name: "Fermer" })).toBeFocused();
+  if (!isDesktop(info)) expect(await dialog.boundingBox()).toEqual({ x: 0, y: 0, ...page.viewportSize()! });
   await shot(page, info, "85c-column-help", { fullPage: false });
   if (isDesktop(info)) await page.keyboard.press("Escape");
   else await dialog.getByRole("button", { name: "Fermer" }).tap();

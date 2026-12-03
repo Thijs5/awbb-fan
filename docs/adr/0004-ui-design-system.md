@@ -36,6 +36,10 @@ labels for choices such as Highs and Lows. The component gallery shows both form
 Use a single star toggle with a stable accessible name and pressed state for
 club and team favourites. Identify the entity in the header next to the star.
 
+Use the shared `.modal` class for modal dialogs. Below 760px, modals fill the
+viewport and account for the device's safe areas. Keep actions accessible while
+the content scrolls. Center the dialog at desktop widths.
+
 When switching between related views, keep the switcher and the start of the
 content in the same position. Alternate tables share header height, typography
 and cell padding. Keep shared columns aligned so ranks and team names stay in

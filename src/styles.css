@@ -1527,9 +1527,7 @@ a.row:active {
 .stat-help-trigger:focus-visible {
   outline-offset: -2px;
 }
-.stat-help,
-.competition-dialog,
-.favourite-editor {
+.modal {
   width: min(400px, calc(100% - 2 * var(--gutter)));
   max-height: calc(100% - 2 * var(--gutter));
   padding: var(--space-4);
@@ -1539,9 +1537,7 @@ a.row:active {
   color: var(--ink);
   box-shadow: var(--shadow);
 }
-.stat-help::backdrop,
-.competition-dialog::backdrop,
-.favourite-editor::backdrop {
+.modal::backdrop {
   background: rgb(0 0 0 / 42%);
 }
 .stat-help h3 {
@@ -1725,7 +1721,7 @@ a.row:active {
   border-top: 1px solid var(--line);
 }
 @media (width < 760px) {
-  .competition-dialog {
+  .modal {
     inset: 0;
     width: 100%;
     max-width: none;
@@ -1735,9 +1731,32 @@ a.row:active {
     border: 0;
     border-radius: 0;
   }
-  .competition-dialog form {
+  .competition-dialog form,
+  .favourite-editor form {
     block-size: 100%;
     max-block-size: none;
+  }
+  .favourite-editor form,
+  .stat-help[open] {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+  }
+  .favourite-editor-fields {
+    align-content: start;
+  }
+  .favourite-editor-fields,
+  .stat-help p {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .favourite-editor header {
+    padding-block-start: max(var(--space-4), env(safe-area-inset-top));
+  }
+  .favourite-editor footer {
+    padding-block-end: max(var(--space-4), env(safe-area-inset-bottom));
+  }
+  .stat-help {
+    padding-block: max(var(--space-4), env(safe-area-inset-top)) max(var(--space-4), env(safe-area-inset-bottom));
   }
   .competition-dialog-head {
     padding-block-start: max(var(--space-3), env(safe-area-inset-top));

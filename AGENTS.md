@@ -9,6 +9,7 @@ Guidance for coding agents (and humans) working on awbb-fan.
   trailers, no "Generated with …" lines in commit messages or PR descriptions.
 - **Phone first.** Most users are on phones. Every screen must be readable at
   390px wide: no truncated scores, team names or dates that matter.
+  Modals are fullscreen below 760px. See ADR 0004.
 - **Design:** must not look AI-generated or templated — no gradients, glows,
   emoji, glassy cards or purple defaults. Barlow / Barlow Condensed, a neutral
   light background and one orange accent. Use tabular figures for numbers, not

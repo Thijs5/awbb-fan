@@ -36,6 +36,13 @@ test("edits favourites, keeps overlapping games, and persists both settings", as
   await expect(showGames).toBeChecked();
   await expect(alias).toBeEmpty();
   await expect(dialog.getByRole("button", { name: "Cancel" })).toBeFocused();
+  const viewport = page.viewportSize()!;
+  if (isDesktop(info)) {
+    expect((await dialog.boundingBox())!.width).toBeLessThan(viewport.width);
+  } else {
+    expect(await dialog.boundingBox()).toEqual({ x: 0, y: 0, ...viewport });
+    await expect(save).toBeInViewport({ ratio: 1 });
+  }
   await shot(page, info, "64-favourite-settings-open", { fullPage: false });
   await alias.fill("  Forest Basket  ");
   await showGames.uncheck();

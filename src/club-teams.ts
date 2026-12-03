@@ -134,7 +134,7 @@ export function competitionFilter(competitions: Competition[], chosen: Id[]) {
       }
       updateActionLabel(form, chosen.length);
     }}><span>${label}</span>${icons.chevron()}</button>
-    <dialog id="competition-dialog" class="competition-dialog" aria-labelledby="competition-title" aria-describedby="competition-help">
+    <dialog id="competition-dialog" class="modal competition-dialog" aria-labelledby="competition-title" aria-describedby="competition-help">
       <form method="dialog" @change=${(event: Event) => {
         const input = event.target as HTMLInputElement;
         if (input.name !== "series") return;
