@@ -238,7 +238,7 @@ test.describe("favourite teams", () => {
       if (path.startsWith("/api/teams/")) teamRequests.push(path);
     });
     await page.goto("/");
-    await expect(page.getByText(teamLabel, { exact: true })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Équipes" }).locator(".row-title")).toHaveText(teamLabel);
     await expect(page.getByTestId("favourite-team")).toHaveCount(0);
     await expect(page.getByText("Cette équipe a été suivie lors d’une saison précédente.")).toBeVisible();
     const browse = page.getByRole("link", { name: "Voir les équipes du club" });

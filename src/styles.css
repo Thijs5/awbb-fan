@@ -856,6 +856,19 @@ a.row:active {
 .row-with-action > .favourite-toggle {
   margin-right: 10px;
 }
+.button.favourite-settings-trigger {
+  flex: none;
+  width: 44px;
+  padding: 0;
+  margin-inline-end: 4px;
+  color: var(--muted);
+}
+@media (hover: hover) {
+  .button.favourite-settings-trigger:hover {
+    background: var(--hover);
+    color: var(--ink);
+  }
+}
 /* In lists the star is a quiet round icon button: no border, a soft accent disc that darkens on hover and press. */
 .list .button.favourite-toggle {
   width: 40px;
@@ -1515,7 +1528,8 @@ a.row:active {
   outline-offset: -2px;
 }
 .stat-help,
-.competition-dialog {
+.competition-dialog,
+.favourite-editor {
   width: min(400px, calc(100% - 2 * var(--gutter)));
   max-height: calc(100% - 2 * var(--gutter));
   padding: var(--space-4);
@@ -1526,7 +1540,8 @@ a.row:active {
   box-shadow: var(--shadow);
 }
 .stat-help::backdrop,
-.competition-dialog::backdrop {
+.competition-dialog::backdrop,
+.favourite-editor::backdrop {
   background: rgb(0 0 0 / 42%);
 }
 .stat-help h3 {
@@ -1539,6 +1554,96 @@ a.row:active {
 .stat-help form {
   display: flex;
   justify-content: flex-end;
+}
+.favourite-editor {
+  width: min(420px, calc(100% - 2 * var(--gutter)));
+  padding: 0;
+}
+.favourite-editor :is(header, footer),
+.favourite-editor-fields {
+  padding: var(--space-4);
+}
+.favourite-editor header {
+  border-block-end: 1px solid var(--line);
+}
+.favourite-editor h2 {
+  font: 700 26px/1.1 var(--font-display);
+}
+.favourite-editor p {
+  margin: 4px 0 0;
+  overflow-wrap: anywhere;
+}
+.favourite-editor-fields {
+  display: grid;
+  gap: var(--space-4);
+}
+.favourite-alias {
+  display: grid;
+  gap: 6px;
+  font-weight: 600;
+}
+.favourite-alias input {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  border: 1px solid var(--field-border);
+  border-radius: var(--space-2);
+  padding: 0 var(--space-3);
+  background: var(--surface);
+  color: var(--ink);
+  font: 400 16px var(--font);
+}
+.favourite-games-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: 44px;
+  padding-block-start: var(--space-3);
+  border-block-start: 1px solid var(--line);
+  font-weight: 600;
+  cursor: pointer;
+}
+.favourite-games-option small {
+  display: block;
+  font-weight: 400;
+  font-size: 14px;
+}
+.favourite-games-option input {
+  appearance: none;
+  flex: none;
+  display: grid;
+  align-items: center;
+  width: 44px;
+  height: 26px;
+  margin: 0;
+  padding: 3px;
+  border: 1px solid var(--field-border);
+  border-radius: 999px;
+  background: var(--surface-2);
+  cursor: pointer;
+}
+.favourite-games-option input::before {
+  content: "";
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--field-border);
+}
+.favourite-games-option input:checked {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+.favourite-games-option input:checked::before {
+  justify-self: end;
+  background: var(--accent-ink);
+}
+.favourite-editor footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  border-block-start: 1px solid var(--line);
 }
 .competition-dialog {
   width: min(460px, calc(100% - 2 * var(--gutter)));

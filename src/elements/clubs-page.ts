@@ -1,6 +1,7 @@
 import { html, nothing } from "lit";
 import type { Club } from "../../shared/types";
 import { Data, api } from "../data";
+import { clubName } from "../favourite-names";
 import { getParam, setParam, setTitle } from "../router";
 import { favourites, t } from "../store";
 import { awaitData, chips, clubRowLink, emptyState, filterCount, icons, normalize, searchField } from "../templates";
@@ -48,7 +49,7 @@ export class ClubsPage extends AppElement {
     const league = leagues.find((value) => value === wanted) ?? null;
     const q = normalize(query.trim());
     const matches = clubs.filter(
-      (c) => (!league || c.league === league) && (!q || normalize(`${c.name} ${c.city} ${c.ref ?? ""}`).includes(q)),
+      (c) => (!league || c.league === league) && (!q || normalize(`${clubName(c)} ${c.name} ${c.city} ${c.ref ?? ""}`).includes(q)),
     );
     const favIds = favourites.get();
     const favs = favIds.map((id) => clubs.find((c) => c.id === id)).filter((c): c is Club => !!c);

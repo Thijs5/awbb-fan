@@ -3,6 +3,7 @@ import { html, nothing } from "lit";
 import { address, directionsUrl, hasScore, isWinningSide, meetings } from "../../shared/games";
 import type { Game, SeriesDetail, Side, Standing, Venue, Id } from "../../shared/types";
 import { Data, api } from "../data";
+import { clubDisplayName, matchName, sideName } from "../favourite-names";
 import { dayHeading, scoringMargin, shortDate } from "../format";
 import { LOCALES } from "../i18n";
 import { commonOpponents } from "../match-opponents";
@@ -32,7 +33,7 @@ export class MatchPage extends AppElement {
   render() {
     const d = this.data.use(api.series(this.seriesId));
     const game = d.state === "ready" ? d.data.games.find((g) => g.id === this.gameId) : undefined;
-    setTitle(game ? `${game.home.team} – ${game.away.team}` : null);
+    setTitle(game ? matchName(game) : null);
     return html`<div class="page">
       ${awaitData(d, (detail) =>
         game
@@ -44,18 +45,20 @@ export class MatchPage extends AppElement {
 
   private side(s: Side, opponent: Side, standing: Standing | undefined, align: "home" | "away", played: boolean) {
     const showResult = played || s.forfeit;
+    const name = sideName(s);
+    const club = clubDisplayName(s.clubId, s.club);
     return html`<div class=${`board-side board-${align}` + (played && isWinningSide(s, opponent) ? " is-winner" : "")}>
       <div class="board-crest">
-        ${logo(s.clubId, s.logo, s.club || s.team, 48)}
+        ${logo(s.clubId, s.logo, club || name, 48)}
         ${kitSwatches(s.jersey, s.shorts)}
       </div>
       <div class="board-identity">
         <span class="board-role">${t(align === "home" ? "home" : "awayGame")}</span>
-        <a class="board-team" href=${appPath(`/team/${s.teamId}`)}>${s.team}</a>
-        ${s.clubId && s.club && !s.team.startsWith(s.club) ? html`<a class="board-club" href=${appPath(`/club/${s.clubId}`)}>${s.club}</a>` : nothing}
+        <a class="board-team" href=${appPath(`/team/${s.teamId}`)}>${name}</a>
+        ${s.clubId && club && !name.startsWith(club) ? html`<a class="board-club" href=${appPath(`/club/${s.clubId}`)}>${club}</a>` : nothing}
         ${standing ? html`<div class="board-context">
           <span class="board-standing"><span class="visually-hidden">${t("currentRank")} </span>#${standing.position} · ${standing.points} ${t("pointsShort").toLowerCase()}</span>
-          ${standing.form.length ? formBadges(standing.form, s.team) : nothing}
+          ${standing.form.length ? formBadges(standing.form, name) : nothing}
         </div>` : nothing}
       </div>
       ${showResult ? html`<div class="board-result">
@@ -77,7 +80,7 @@ export class MatchPage extends AppElement {
     return html`
       <header class="series-head match-heading">
         <div>
-          <h1 class="visually-hidden">${game.home.team} – ${game.away.team}</h1>
+          <h1 class="visually-hidden">${matchName(game)}</h1>
           <p class="eyebrow">
             <a href=${appPath(`/series/${series.id}`)}>${series.name}</a>${game.round ? html`<span aria-hidden="true"> · </span>${t("round")} ${game.round}` : nothing}
           </p>
@@ -133,7 +136,7 @@ export class MatchPage extends AppElement {
       ${matchupStats(game, games)}
       ${this.opponentComparison(game, games)}
       <calendar-feed .path=${`/ics/game/${series.id}/${game.id}.ics`}
-        .feedName=${`${game.home.team} – ${game.away.team}`} .description=${t("calendarTextGame")}></calendar-feed>
+        .feedName=${matchName(game)} .description=${t("calendarTextGame")}></calendar-feed>
     `;
   }
 
@@ -150,13 +153,13 @@ export class MatchPage extends AppElement {
             <thead>
               <tr>
                 <th scope="col">${t("opponent")}</th>
-                <th scope="col">${match.home.team}</th>
-                <th scope="col">${match.away.team}</th>
+                <th scope="col">${sideName(match.home)}</th>
+                <th scope="col">${sideName(match.away)}</th>
               </tr>
             </thead>
             <tbody>
               ${rows.map(({ opponent, home, away }) => html`<tr>
-                <th scope="row"><a class="team-link" href=${appPath(`/team/${opponent.teamId}`)}>${opponent.team}</a></th>
+                <th scope="row"><a class="team-link" href=${appPath(`/team/${opponent.teamId}`)}>${sideName(opponent)}</a></th>
                 ${[home, away].map((results) => html`<td>
                   ${results.map((result) => html`<div class="opponent-result">
                     <div class="opponent-scoreline">

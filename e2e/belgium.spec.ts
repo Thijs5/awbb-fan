@@ -181,11 +181,20 @@ test.describe("Flemish clubs", () => {
 test("favourites saved under a Flemish club's AWBB id move to its VBL id", async ({ page }) => {
   await page.addInitScript(() => {
     if (localStorage.getItem("favouriteClubs") === null) localStorage.setItem("favouriteClubs", "[263118]"); // Gentson, as AWBB knew it
+    if (localStorage.getItem("favouriteSettings") === null) {
+      localStorage.setItem("favouriteSettings", JSON.stringify({
+        "club-263118": { alias: "Gent basket", includeGames: false },
+      }));
+    }
   });
   await page.goto("/");
   await expect(page.getByTestId("favourite-club")).toHaveAttribute("href", `/club/${GENTSON}`);
-  await expect(page.getByTestId("favourite-club")).toContainText("Amon Jeugd Gentson");
+  await expect(page.getByTestId("favourite-club")).toContainText("Gent basket");
+  await expect(page.getByTestId("favourite-club")).toContainText("Matchs masqués");
   await expect.poll(() => page.evaluate(() => localStorage.getItem("favouriteClubs"))).toBe(`["${GENTSON}"]`);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("favouriteSettings")!))).toEqual({
+    [`club-${GENTSON}`]: { alias: "Gent basket", includeGames: false },
+  });
 });
 
 test.describe("Flemish and national competitions", () => {

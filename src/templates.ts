@@ -9,11 +9,12 @@ import type { Loadable } from "./data";
 import { parseColours } from "../shared/colors";
 import { isFlagged, isWinningSide } from "../shared/games";
 import { addDays, belgianToday, compactDate, dayHeading, isWeekStart, scoringMargin, weekRange } from "./format";
+import { clubDisplayName, clubName, matchName, sideName, teamDisplayName } from "./favourite-names";
 import { LOCALES, type Key } from "./i18n";
 import { kitColourLabel } from "./kit-colours";
 import { getParam, setParam } from "./router";
 import { seriesAchievements, seriesScoring } from "./series-stats";
-import { lang, t } from "./store";
+import { lang, MAX_ALIAS_LENGTH, t, type FavouriteSettings } from "./store";
 
 // ---------- logo ----------
 
@@ -76,11 +77,12 @@ export function clubHeading(club: { id: Id | null; logo: string | null; name: st
 }
 
 export function linkedRow({
-  href, title, subtitle, leading, trailing = icons.chevron(), compact = false, testId,
+  href, title, subtitle, status, leading, trailing = icons.chevron(), compact = false, testId,
 }: {
   href: string;
   title: string | TemplateResult;
   subtitle?: string;
+  status?: string;
   leading?: TemplateResult;
   trailing?: TemplateResult | typeof nothing;
   compact?: boolean;
@@ -91,26 +93,29 @@ export function linkedRow({
     <span class="row-text">
       <span class="row-title">${title}</span>
       ${subtitle !== undefined ? html`<span class="row-sub">${subtitle}</span>` : nothing}
+      ${status !== undefined ? html`<span class="row-sub">${status}</span>` : nothing}
     </span>
     ${trailing}
   </a>`;
 }
 
-/** A linked row with its own button beside it (a button cannot sit inside the link). */
-export function rowWithAction(row: TemplateResult, action: TemplateResult) {
-  return html`<div class="row-with-action">${row}${action}</div>`;
+/** A row with separate buttons beside its main content. */
+export function rowWithAction(row: TemplateResult, ...actions: TemplateResult[]) {
+  return html`<div class="row-with-action">${row}${actions}</div>`;
 }
 
 export function clubRowSubtitle({ city, league }: Club) {
   return [city, city === league ? "" : league].filter(Boolean).join(" · ") || undefined;
 }
 
-export function clubRowLink(club: Club, testId: string, trailing?: TemplateResult | typeof nothing) {
+export function clubRowLink(club: Club, testId: string, trailing?: TemplateResult | typeof nothing, status?: string) {
+  const name = clubName(club);
   return linkedRow({
     href: `/club/${club.id}`,
-    title: club.name,
+    title: name,
     subtitle: clubRowSubtitle(club),
-    leading: logo(club.id, club.logo, club.name, 36),
+    status,
+    leading: logo(club.id, club.logo, name, 36),
     trailing,
     testId,
   });
@@ -129,6 +134,54 @@ export function favouriteToggle(active: boolean, toggle: () => void, kind: "club
     aria-label=${label}
     title=${t(active ? "removeFavourite" : kind === "team" ? "saveTeam" : "setFavourite")}
     @click=${toggle} data-testid=${chip === undefined ? "favourite-toggle" : "team-filter-favourite"}>${icons.star(active)}</button>`;
+}
+
+export function favouriteSettingsControl(
+  id: string, official: string, name: string, settings: Readonly<FavouriteSettings>,
+  save: (settings: FavouriteSettings) => void,
+) {
+  return html`<button type="button" class="button button-quiet favourite-settings-trigger"
+      aria-haspopup="dialog" aria-controls=${id} aria-label=${t("editNamedFavourite", { name })} title=${t("favouriteSettings")}
+      @click=${(event: Event) => {
+        const button = event.currentTarget as HTMLButtonElement;
+        const dialog = button.nextElementSibling as HTMLDialogElement;
+        dialog.querySelector("form")!.reset();
+        button.focus({ preventScroll: true });
+        dialog.showModal();
+      }}>${icons.settings()}</button>
+    <dialog class="favourite-editor" id=${id} aria-labelledby=${id + "-title"} aria-describedby=${id + "-name"}>
+      <form method="dialog" @submit=${(event: SubmitEvent) => {
+        event.preventDefault();
+        const form = event.currentTarget as HTMLFormElement;
+        const data = new FormData(form);
+        form.closest("dialog")!.close();
+        save({ alias: String(data.get("alias") ?? "").trim(), includeGames: data.has("includeGames") });
+      }}>
+        <header>
+          <h2 id=${id + "-title"}>${t("favouriteSettings")}</h2>
+          <p class="muted" id=${id + "-name"}>${official}</p>
+        </header>
+        <div class="favourite-editor-fields">
+          <div>
+            <label class="favourite-alias">${t("favouriteAlias")}
+              <input name="alias" maxlength=${MAX_ALIAS_LENGTH} autocomplete="off" value=${settings.alias}
+                aria-describedby=${id + "-alias-hint"}>
+            </label>
+            <p class="muted small" id=${id + "-alias-hint"}>${t("favouriteAliasHint")}</p>
+          </div>
+          <label class="favourite-games-option">
+            <span>${t("includeFavouriteGames")} <small class="muted" id=${id + "-games-hint"}>${t("includeFavouriteGamesHint")}</small></span>
+            <input type="checkbox" role="switch" name="includeGames" ?checked=${settings.includeGames}
+              aria-label=${t("includeFavouriteGames")} aria-describedby=${id + "-games-hint"}>
+          </label>
+        </div>
+        <footer>
+          <button type="button" class="button" autofocus
+            @click=${(event: Event) => (event.currentTarget as HTMLButtonElement).closest("dialog")!.close()}>${t("cancel")}</button>
+          <button class="button button-primary" type="submit">${t("save")}</button>
+        </footer>
+      </form>
+    </dialog>`;
 }
 
 // ---------- loading / error ----------
@@ -321,7 +374,7 @@ const isFocus = (side: Side, f: Focus) =>
   f.teamId ? side.teamId === f.teamId
     : !!f.teamIds?.includes(side.teamId) || (side.clubId !== null && !!f.clubIds?.includes(side.clubId));
 
-export function matchLink(game: Game, label = `${game.home.team} – ${game.away.team} · ${dayHeading(game.date, lang.get(), { today: t("today"), tomorrow: t("tomorrow") })}`) {
+export function matchLink(game: Game, label = `${matchName(game)} · ${dayHeading(game.date, lang.get(), { today: t("today"), tomorrow: t("tomorrow") })}`) {
   return html`<a class="game-link" href=${appPath(`/match/${game.seriesId}/${game.id}`)} aria-label=${label}>${icons.chevron()}</a>`;
 }
 
@@ -355,15 +408,16 @@ export function scoreOutcome(score: number | null, opposingScore: number | null)
 
 function teamLine(side: Side, other: Side, played: boolean, ours: boolean, form?: Standing["form"]) {
   const won = played && isWinningSide(side, other);
+  const name = sideName(side);
   return html`<div class=${"team-line" + (won ? " is-winner" : "") + (ours ? " is-ours" : "") + (form?.length ? " has-form" : "")}>
-    ${logo(side.clubId, side.logo, side.club || side.team, 22)}
+    ${logo(side.clubId, side.logo, clubDisplayName(side.clubId, side.club || name), 22)}
     <span class="team-name"
-      ><a href=${appPath(`/team/${side.teamId}`)} class="team-link">${side.team}</a>${side.forfeit
+      ><a href=${appPath(`/team/${side.teamId}`)} class="team-link">${name}</a>${side.forfeit
         ? html`<span class="tag tag-quiet">${t("forfeit")}</span>`
         : nothing}</span
     >
     ${played ? html`<span class="score">${side.score ?? "–"}</span>` : nothing}
-    ${fixtureForm(form, side.team)}
+    ${fixtureForm(form, name)}
   </div>`;
 }
 
@@ -500,14 +554,16 @@ function standingFeatured(row: Standing, focus: Focus) {
   return focus.teamId ? row.teamId === focus.teamId : row.clubId !== null && !!focus.clubIds?.includes(row.clubId);
 }
 
-function standingTeam(row: Standing) {
+function standingTeam(row: Standing, name: string) {
   return html`<span class="team-cell">
-    ${logo(row.clubId, row.logo, row.team, 22)}
-    <a href=${appPath(`/team/${row.teamId}`)} class="team-link">${row.team}</a>
+    ${logo(row.clubId, row.logo, name, 22)}
+    <a href=${appPath(`/team/${row.teamId}`)} class="team-link">${name}</a>
   </span>`;
 }
 
-export function standingsTable(rows: Standing[], focus: Focus = {}) {
+type StandingName = (row: Standing) => string;
+
+function standingsTable(rows: Standing[], focus: Focus, nameOf: StandingName) {
   if (!rows.length) return emptyState(t("noRanking"));
   return html`<div class="table-wrap standings-scroll" role="region" aria-label=${t("standings")} tabindex="0">
     <table class="standings">
@@ -530,7 +586,7 @@ export function standingsTable(rows: Standing[], focus: Focus = {}) {
           return html`<tr class=${standingFeatured(r, focus) ? "is-ours" : ""}>
             <td class="c-pos">${r.position}</td>
             <th class="c-team" scope="row">
-              ${standingTeam(r)}
+              ${standingTeam(r, nameOf(r))}
             </th>
             <td class="c-num">${r.played}</td>
             <td class="c-num">${r.wins}</td>
@@ -549,7 +605,17 @@ export function standingsTable(rows: Standing[], focus: Focus = {}) {
 export function standingsView(
   rows: Standing[], games: Game[], seriesId: Id, focus: Focus, showStats: boolean, onChange: (show: boolean) => void,
 ) {
-  if (!rows.length) return standingsTable(rows, focus);
+  if (!rows.length) return emptyState(t("noRanking"));
+  const sides = new Map<Id, Side>();
+  for (const { home, away } of games) {
+    for (const side of [home, away]) {
+      if (side.club) sides.set(side.teamId, side);
+    }
+  }
+  const nameOf: StandingName = (row) => {
+    const side = sides.get(row.teamId);
+    return teamDisplayName(row.teamId, row.team, side?.clubId ?? row.clubId, side?.club);
+  };
   return html`<div class="standings-view">
     <div class="standings-layout">
       <h2 class="group-title" id=${showStats ? "series-stats-heading" : nothing}>
@@ -560,7 +626,7 @@ export function standingsView(
         { value: true, label: t("statistics"), icon: icons.stats() },
       ], onChange)}
     </div>
-    ${showStats ? standingsStats(rows, games, seriesId, focus) : standingsTable(rows, focus)}
+    ${showStats ? standingsStats(rows, games, seriesId, focus, nameOf) : standingsTable(rows, focus, nameOf)}
   </div>`;
 }
 
@@ -591,7 +657,7 @@ function showStatHelp(event: Event, title: Key, ...help: Key[]) {
   dialog.showModal();
 }
 
-function standingsStats(rows: Standing[], games: Game[], seriesId: Id, focus: Focus) {
+function standingsStats(rows: Standing[], games: Game[], seriesId: Id, focus: Focus, nameOf: StandingName) {
   const scoring = seriesScoring(games, seriesId);
   const number = new Intl.NumberFormat(LOCALES[lang.get()], { maximumFractionDigits: 1 });
   const percent = new Intl.NumberFormat(LOCALES[lang.get()], { style: "percent", maximumFractionDigits: 1 });
@@ -615,7 +681,7 @@ function standingsStats(rows: Standing[], games: Game[], seriesId: Id, focus: Fo
             return html`<tr class=${standingFeatured(row, focus) ? "is-ours" : ""}>
               <td class="c-pos">${row.position}</td>
               <th class="c-team" scope="row">
-                ${standingTeam(row)}
+                ${standingTeam(row, nameOf(row))}
                 ${row.forfeits ? html`<span class="stats-forfeit muted small">${t(row.forfeits === 1 ? "oneForfeit" : "forfeitCount", { n: String(row.forfeits) })}</span>` : nothing}
               </th>
               <td>${stats?.count ?? 0}</td>
@@ -629,7 +695,7 @@ function standingsStats(rows: Standing[], games: Game[], seriesId: Id, focus: Fo
       </table>
     </div>
     <p class="standings-hint muted small">${t("statsScroll")}</p>
-    ${achievements(rows, scoring, number)}
+    ${achievements(rows, scoring, number, nameOf)}
     <dialog class="stat-help" id="stat-help" aria-labelledby="stat-help-title" aria-describedby="stat-help-text">
       <h3 id="stat-help-title"></h3>
       <p id="stat-help-text"></p>
@@ -638,7 +704,7 @@ function standingsStats(rows: Standing[], games: Game[], seriesId: Id, focus: Fo
   </section>`;
 }
 
-function achievements(rows: Standing[], scoring: ReturnType<typeof seriesScoring>, number: Intl.NumberFormat) {
+function achievements(rows: Standing[], scoring: ReturnType<typeof seriesScoring>, number: Intl.NumberFormat, nameOf: StandingName) {
   const inverse = getParam("achievements") === "worst";
   const { attack, defense, streak, result } = seriesAchievements(rows, scoring, inverse);
   type TeamScoring = (typeof attack)[number]["stats"];
@@ -672,7 +738,7 @@ function achievements(rows: Standing[], scoring: ReturnType<typeof seriesScoring
         <h4>${t(title)}${icon()}</h4>
         <ul>
           ${teams.map(({ team, stats }) => html`<li class="achievement-team">
-            ${standingTeam(team)}
+            ${standingTeam(team, nameOf(team))}
             <p><strong>${value(stats)}</strong>${sample ? html` <span class="muted small">· ${t("nGames", { n: number.format(stats.count) })}</span>` : nothing}</p>
           </li>`)}
         </ul>
@@ -712,7 +778,7 @@ export function matchupStats(match: Game, games: Game[]) {
       <table class="opponent-table matchup-stats" aria-labelledby="match-stats-heading" aria-describedby="match-stats-scope">
         <thead><tr>
           <td></td>
-          ${teams.map((team) => html`<th scope="col">${team.team}</th>`)}
+          ${teams.map((team) => html`<th scope="col">${sideName(team)}</th>`)}
         </tr></thead>
         <tbody>
           ${comparisonRow("avgMargin", "margin")}

@@ -2,6 +2,7 @@
 
 import { html } from "lit";
 import type { ClubDetail, Game, Id } from "../shared/types";
+import { teamDisplayName } from "./favourite-names";
 import { teamLabel } from "./format";
 import { setParams } from "./router";
 import { t } from "./store";
@@ -19,16 +20,26 @@ export interface ClubTeam {
 }
 
 /** The club's teams, from its games, with the series each plays in. */
-export function clubTeams({ club, games }: ClubDetail): ClubTeam[] {
+export function clubTeams({ club, games, seasonId }: ClubDetail): ClubTeam[] {
   const map = new Map<Id, ClubTeam>();
   for (const g of games) {
     for (const s of [g.home, g.away]) {
       if (s.clubId !== club.id) continue;
-      const entry = map.get(s.teamId) ?? { id: s.teamId, label: teamLabel(s.teamFull || s.team, club.name), full: s.team, savedLabel: s.teamFull || s.team, series: new Map() };
+      let entry = map.get(s.teamId);
+      if (!entry) {
+        const savedLabel = s.teamFull || s.team;
+        entry = {
+          id: s.teamId,
+          label: teamDisplayName(s.teamId, teamLabel(savedLabel, club.name), club.id, club.name, seasonId, club.awbbId),
+          full: teamDisplayName(s.teamId, s.team, club.id, s.club || club.name, seasonId, club.awbbId),
+          savedLabel,
+          series: new Map(),
+        };
+        map.set(s.teamId, entry);
+      }
       const inSeries = entry.series.get(g.seriesId) ?? { name: g.series, games: 0 };
       inSeries.games++;
       entry.series.set(g.seriesId, inSeries);
-      map.set(s.teamId, entry);
     }
   }
   return [...map.values()].sort((a, b) => a.label.localeCompare(b.label, "fr", { numeric: true }));
@@ -40,7 +51,7 @@ export function teamRows(teams: ClubTeam[]) {
     (x) => html`<li>
       ${linkedRow({
         href: `/team/${x.id}`,
-        title: html`${x.label} <span class="row-title-quiet">· ${x.full}</span>`,
+        title: x.label === x.full ? x.label : html`${x.label} <span class="row-title-quiet">· ${x.full}</span>`,
         subtitle: competitionSummary([...x.series.values()]),
         leading: html`<span class="row-icon">${icons.jersey()}</span>`,
         compact: true,

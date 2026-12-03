@@ -1,14 +1,15 @@
-import { html, type TemplateResult } from "lit";
+import { html, nothing, type TemplateResult } from "lit";
 import { directionsUrl } from "../../shared/games";
 import { chosenCompetitions, competitionFilter } from "../club-teams";
 import { addDays, belgianToday, isWeekStart, mondayOf } from "../format";
 import { appPath } from "../paths";
 import { getParam, setParam, setTitle, visibleLimit } from "../router";
-import { t } from "../store";
+import { defaultFavouriteSettings, t, type FavouriteSettings } from "../store";
 import { filteredTeamLink, teamResultList, teamUpcomingSchedule } from "../team-games";
 import {
-  awaitData, chips, clubHeading, clubRowLink, clubRowSubtitle, emptyState, favouriteToggle, gameCard, gameList, icons, kit, kitSwatches,
-  linkedRow, logo, matchupStats, multiChips, offlineNote, searchField, segmented, shareMatchButton, standingsView, viewSwitcher, weekNavigation,
+  awaitData, chips, clubHeading, clubRowLink, clubRowSubtitle, emptyState, favouriteSettingsControl, favouriteToggle,
+  gameCard, gameList, icons, kit, kitSwatches, linkedRow, logo, matchupStats, multiChips, offlineNote, rowWithAction,
+  searchField, segmented, shareMatchButton, standingsView, viewSwitcher, weekNavigation,
 } from "../templates";
 import { AppElement } from "./base";
 import { auderghem, games, runners, seriesId, standings } from "./component-examples";
@@ -36,11 +37,15 @@ export class ComponentsPage extends AppElement {
   static properties = {
     favourite: { state: true },
     savedTeam: { state: true },
+    demoSavedClub: { state: true },
+    demoFavouriteSettings: { state: true },
     retrySucceeded: { state: true },
   };
 
   private favourite = false;
   private savedTeam = false;
+  private demoSavedClub = true;
+  private demoFavouriteSettings: Readonly<FavouriteSettings> = defaultFavouriteSettings;
   private retrySucceeded = false;
 
   render() {
@@ -61,6 +66,7 @@ export class ComponentsPage extends AppElement {
     const week = isWeekStart(wantedWeek) ? wantedWeek : currentWeek;
     const focus = { teamId: standings[0].teamId };
     const exampleTeam = games[0].away;
+    const demoName = this.demoFavouriteSettings.alias || runners.name;
     const seriesForms = new Map([[seriesId, Object.fromEntries(standings.map((row) => [row.teamId, row.form]))]]);
     return html`<div class="page component-gallery">
       <header>
@@ -123,6 +129,21 @@ export class ComponentsPage extends AppElement {
         </ul>
       `)}
       ${section("team-favourite", t("team"), html`${favouriteToggle(this.savedTeam, () => (this.savedTeam = !this.savedTeam), "team")}`)}
+      ${section("favourite-settings", t("favouriteSettings"), html`<ul class="list">
+        <li>${rowWithAction(
+          linkedRow({
+            href: `/club/${runners.id}`, title: demoName, subtitle: clubRowSubtitle(runners),
+            status: this.demoFavouriteSettings.includeGames ? undefined : t("favouriteGamesOff"),
+            leading: logo(runners.id, runners.logo, demoName, 36), trailing: nothing,
+          }),
+          ...this.demoSavedClub ? [favouriteSettingsControl("demo-favourite-settings", runners.name, demoName, this.demoFavouriteSettings,
+            (settings) => (this.demoFavouriteSettings = settings))] : [],
+          favouriteToggle(this.demoSavedClub, () => {
+            this.demoSavedClub = !this.demoSavedClub;
+            this.demoFavouriteSettings = defaultFavouriteSettings;
+          }, "club", { name: demoName }),
+        )}</li>
+      </ul>`)}
 
       ${section("game-cards", t("games"), html`
         ${gameList({ games, focus, order: "asc", empty: t("noGames"), limit: visibleLimit(2), onMore: () => setParam("limit", String(games.length)) })}

@@ -3,6 +3,7 @@ import { html, nothing } from "lit";
 import type { ClubDetail, Id } from "../../shared/types";
 import { Data, api } from "../data";
 import { compareIds } from "../../shared/games";
+import { clubName } from "../favourite-names";
 import { belgianToday, splitGames } from "../format";
 import { chosenCompetitions, clubTeams, competitionFilter, competitionsOf, teamRows } from "../club-teams";
 import { getParam, setParam, setParams, setTitle, visibleLimit } from "../router";
@@ -27,13 +28,14 @@ export class ClubPage extends AppElement {
 
   render() {
     const d = this.data.use(api.club(this.clubId));
-    setTitle(d.state === "ready" ? d.data.club.name : null);
+    setTitle(d.state === "ready" ? clubName(d.data.club) : null);
     return html`<div class="page">${awaitData(d, (detail) => this.view(detail))}</div>`;
   }
 
   private view(detail: ClubDetail) {
     const { seasonId, club, games } = detail;
     const teams = clubTeams(detail);
+    const name = clubName(club);
     // ?team=52694 or ?team=52694,51626 — any number of teams
     const wanted = (getParam("team") ?? "").split(",");
     const selected = teams.filter((x) => wanted.includes(String(x.id)));
@@ -104,7 +106,7 @@ export class ClubPage extends AppElement {
 
     return html`
       ${clubHeading(
-        club, html`<h1>${club.name}</h1>`,
+        { ...club, name }, html`<h1>${name}</h1>`,
         html`<p class="muted">${t("club")}${club.city ? html` · ${club.city}` : nothing}${club.league && club.league !== club.city
           ? html` · <a class="link-quiet" aria-label=${`${t("league")} ${club.league}`} href=${appPath(`/clubs?league=${encodeURIComponent(club.league)}`)}>${club.league}</a>`
           : nothing}</p>`,
@@ -122,7 +124,7 @@ export class ClubPage extends AppElement {
       }, panel)}
 
       <calendar-feed
-        .feedName=${selected.length === 1 ? selected[0].full : club.name}
+        .feedName=${selected.length === 1 ? selected[0].full : name}
         .path=${selected.length === 1
           ? `/ics/team/${selected[0].id}.ics`
           : selected.length

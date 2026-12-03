@@ -1,6 +1,7 @@
 import { html, nothing } from "lit";
 import type { Club } from "../../shared/types";
 import { Data, api } from "../data";
+import { clubName } from "../favourite-names";
 import { getParam, setParam, setTitle } from "../router";
 import { favourites, t } from "../store";
 import { awaitData, emptyState, filterCount, normalize, searchField } from "../templates";
@@ -28,7 +29,7 @@ export class SearchPage extends AppElement {
   private results(clubs: Club[], query: string) {
     const q = normalize(query.trim());
     // Name matches first, then town matches.
-    const byName = q ? clubs.filter((c) => normalize(c.name).includes(q)) : [];
+    const byName = q ? clubs.filter((c) => normalize(clubName(c)).includes(q) || normalize(c.name).includes(q)) : [];
     const byTown = q ? clubs.filter((c) => !byName.includes(c) && normalize(c.city).includes(q)) : [];
     const found = [...byName, ...byTown];
     const shown = q ? found.slice(0, 30) : favourites.get().map((id) => clubs.find((c) => c.id === id)).filter((c): c is Club => !!c);

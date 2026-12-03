@@ -2,6 +2,7 @@ import { appPath, idAttribute } from "../paths";
 import { html, nothing } from "lit";
 import type { SeriesDetail, TeamDetail, Id } from "../../shared/types";
 import { Data, api } from "../data";
+import { clubDisplayName, teamDisplayName } from "../favourite-names";
 import { belgianToday, splitGames } from "../format";
 import { getParam, setParam, setParams, setTitle, visibleLimit } from "../router";
 import { favouriteTeams, isTeamFavourite, t, toggleTeamFavourite, type FavouriteTeam } from "../store";
@@ -29,17 +30,22 @@ export class TeamPage extends AppElement {
     const d = this.data.use(api.team(this.teamId));
     const saved = d.state === "error" ? favouriteTeams.get().find((team) => team.teamId === this.teamId) : undefined;
     if (saved && d.state === "error" && d.notFound) return this.unavailable(saved);
-    setTitle(d.state === "ready" ? d.data.team.name : null);
+    if (d.state !== "ready") setTitle(saved ? this.savedName(saved) : null);
     return html`<div class="page">
       ${awaitData(d, (detail) => this.view(detail))}
       ${saved ? favouriteToggle(true, () => toggleTeamFavourite(saved), "team") : nothing}
     </div>`;
   }
 
+  private savedName(saved: FavouriteTeam) {
+    return teamDisplayName(saved.teamId, saved.label, saved.clubId, "", saved.seasonId);
+  }
+
   private unavailable(saved: FavouriteTeam) {
-    setTitle(saved.label);
+    const name = this.savedName(saved);
+    setTitle(name);
     return html`<div class="page">
-      <header class="series-head"><h1>${saved.label}</h1></header>
+      <header class="series-head"><h1>${name}</h1></header>
       <div class="state">
         <p>${t("teamFavouriteUnavailable")}</p>
         ${saved.clubId ? html`<a class="button" href=${appPath(`/club/${saved.clubId}?view=teams`)}>${t("browseClubTeams")}</a>` : nothing}
@@ -50,6 +56,10 @@ export class TeamPage extends AppElement {
 
   private view({ seasonId, team, series, games }: TeamDetail) {
     const saved = { seasonId, teamId: team.id, clubId: team.clubId, label: team.full || team.name };
+    const name = teamDisplayName(team.id, team.name, team.clubId, team.club, seasonId);
+    const fullName = teamDisplayName(team.id, saved.label, team.clubId, team.club, seasonId);
+    const club = clubDisplayName(team.clubId, team.club);
+    setTitle(name);
     const focus = { teamId: team.id };
     const today = belgianToday();
     // ?series=… — competition IDs for the Upcoming and Results lists.
@@ -83,10 +93,10 @@ export class TeamPage extends AppElement {
 
     return html`
       ${clubHeading(
-        { id: team.clubId, logo: team.logo, name: team.club || team.name },
-        html`<h1>${team.name}</h1>`,
+        { id: team.clubId, logo: team.logo, name: club || name },
+        html`<h1>${name}</h1>`,
         html`<p class="muted">${t("team")}${team.clubId
-          ? html` · <a class="link-quiet" aria-label=${`${t("club")} ${team.club}`} href=${appPath(`/club/${team.clubId}`)} data-testid="team-club">${team.club} ›</a>`
+          ? html` · <a class="link-quiet" aria-label=${`${t("club")} ${club}`} href=${appPath(`/club/${team.clubId}`)} data-testid="team-club">${club} ›</a>`
           : nothing}</p>`,
         favouriteToggle(isTeamFavourite(saved), () => toggleTeamFavourite(saved), "team"),
       )}
@@ -95,11 +105,11 @@ export class TeamPage extends AppElement {
         ${series.map((s) => html`<a class="chip chip-link" href=${appPath(`/series/${s.id}`)}>${s.name}</a>`)}
       </nav>
 
-      ${segmented<View>("team-views", team.name, view, options, (v) => {
+      ${segmented<View>("team-views", name, view, options, (v) => {
         if (v !== view) setParams({ view: v, limit: null });
       }, panel)}
 
-      <calendar-feed .path=${`/ics/team/${team.id}.ics`} .feedName=${team.full || team.name} .note=${t("calendarTextTeam", { team: team.name })}></calendar-feed>
+      <calendar-feed .path=${`/ics/team/${team.id}.ics`} .feedName=${fullName} .note=${t("calendarTextTeam", { team: name })}></calendar-feed>
     `;
   }
 }

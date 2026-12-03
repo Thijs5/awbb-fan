@@ -60,6 +60,60 @@ export function setLang(l: Lang) {
 
 export const t = (key: Key, vars?: Record<string, string>) => translate(lang.get(), key, vars);
 
+// ---------- favourite settings ----------
+
+const SETTINGS_KEY = storageKey("favouriteSettings");
+export const MAX_ALIAS_LENGTH = 100;
+
+export interface FavouriteSettings {
+  alias: string;
+  includeGames: boolean;
+}
+
+export const defaultFavouriteSettings: Readonly<FavouriteSettings> = { alias: "", includeGames: true };
+export const clubSettingsKey = (id: Id) => `club-${id}`;
+export const teamSettingsKey = (team: Pick<FavouriteTeam, "seasonId" | "teamId">) => `team-${favouriteTeamKey(team)}`;
+
+function readFavouriteSettings() {
+  const settings = new Map<string, FavouriteSettings>();
+  try {
+    const stored: unknown = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? "{}");
+    if (stored && typeof stored === "object") {
+      for (const [key, value] of Object.entries(stored)) {
+        if (typeof value?.alias === "string" && typeof value.includeGames === "boolean") {
+          settings.set(key, {
+            alias: value.alias.trim().slice(0, MAX_ALIAS_LENGTH),
+            includeGames: value.includeGames,
+          });
+        }
+      }
+    }
+  } catch {}
+  return settings;
+}
+
+export const favouriteSettings = new Store(readFavouriteSettings());
+
+export const settingsFor = (key: string) => favouriteSettings.get().get(key) ?? defaultFavouriteSettings;
+
+function saveSettings(next: Map<string, FavouriteSettings>) {
+  favouriteSettings.set(next);
+  try {
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify(Object.fromEntries(next)));
+  } catch {}
+}
+
+export function updateFavouriteSettings(key: string, { alias, includeGames }: FavouriteSettings) {
+  alias = alias.trim().slice(0, MAX_ALIAS_LENGTH);
+  const next = new Map(favouriteSettings.get());
+  if (!alias && includeGames) {
+    if (!next.delete(key)) return;
+  } else {
+    next.set(key, { alias, includeGames });
+  }
+  saveSettings(next);
+}
+
 // ---------- favourite clubs ----------
 
 const FAV_KEY = storageKey("favouriteClubs");
@@ -99,14 +153,30 @@ function saveFavourites(next: Id[]) {
 }
 
 export function toggleFavourite(id: Id) {
-  saveFavourites(isFavourite(id) ? favourites.get().filter((x) => x !== id) : [...favourites.get(), id]);
+  const removing = isFavourite(id);
+  if (removing) updateFavouriteSettings(clubSettingsKey(id), defaultFavouriteSettings);
+  saveFavourites(removing ? favourites.get().filter((x) => x !== id) : [...favourites.get(), id]);
 }
 
 /** Moves favourites saved under a club's old AWBB id to its current id (Flemish clubs, ADR 0011). */
 export function renameFavourites(aliases: ReadonlyMap<Id, Id>) {
   const current = favourites.get();
   const next = [...new Set(current.map((id) => aliases.get(id) ?? id))];
-  if (next.length !== current.length || next.some((id, i) => id !== current[i])) saveFavourites(next);
+  if (next.length === current.length && next.every((id, i) => id === current[i])) return;
+
+  const settings = new Map(favouriteSettings.get());
+  for (const id of current) {
+    const mapped = aliases.get(id);
+    if (mapped === undefined || mapped === id) continue;
+    const oldKey = clubSettingsKey(id);
+    const newKey = clubSettingsKey(mapped);
+    const saved = settings.get(oldKey);
+    if (!saved) continue;
+    if (!settings.has(newKey)) settings.set(newKey, saved);
+    settings.delete(oldKey);
+  }
+  saveSettings(settings);
+  saveFavourites(next);
 }
 
 // ---------- favourite teams ----------
@@ -120,7 +190,7 @@ export interface FavouriteTeam {
   label: string;
 }
 
-export const favouriteTeamKey = (team: FavouriteTeam) => `${team.seasonId}-${team.teamId}`;
+export const favouriteTeamKey = ({ seasonId, teamId }: Pick<FavouriteTeam, "seasonId" | "teamId">) => `${seasonId}-${teamId}`;
 
 function isFavouriteTeamEntry(value: unknown): value is FavouriteTeam {
   if (typeof value !== "object" || value === null) return false;
@@ -145,7 +215,9 @@ export const isTeamFavourite = (team: FavouriteTeam) =>
   favouriteTeams.get().some((saved) => favouriteTeamKey(saved) === favouriteTeamKey(team));
 
 export function toggleTeamFavourite(team: FavouriteTeam) {
-  const next = isTeamFavourite(team)
+  const removing = isTeamFavourite(team);
+  if (removing) updateFavouriteSettings(teamSettingsKey(team), defaultFavouriteSettings);
+  const next = removing
     ? favouriteTeams.get().filter((saved) => favouriteTeamKey(saved) !== favouriteTeamKey(team))
     : [...favouriteTeams.get(), team];
   favouriteTeams.set(next);

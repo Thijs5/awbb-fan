@@ -1,12 +1,14 @@
 import { html, nothing } from "lit";
+import { repeat } from "lit/directives/repeat.js";
 import type { Club, ClubDetail, Game, Id, Meta, TeamDetail } from "../../shared/types";
 import { compareIds, hasScore, parseId } from "../../shared/games";
 import { Data, api, type Loadable } from "../data";
+import { clubDisplayName, clubName, teamDisplayName } from "../favourite-names";
 import { addDays, belgianToday, isWeekStart, mondayOf, splitGames } from "../format";
 import { appPath } from "../paths";
 import { getParam, navigate, setParam, setTitle } from "../router";
-import { favouriteTeamKey, favouriteTeams, favourites, renameFavourites, t, toggleFavourite, toggleTeamFavourite, type FavouriteTeam } from "../store";
-import { awaitData, clubRowLink, clubRowSubtitle, favouriteToggle, gameList, icons, linkedRow, logo, offlineNote, rowWithAction, weekNavigation } from "../templates";
+import { clubSettingsKey, favouriteTeamKey, favouriteTeams, favourites, renameFavourites, settingsFor, t, teamSettingsKey, toggleFavourite, toggleTeamFavourite, updateFavouriteSettings, type FavouriteTeam } from "../store";
+import { awaitData, clubRowLink, clubRowSubtitle, favouriteSettingsControl, favouriteToggle, gameList, icons, linkedRow, logo, offlineNote, rowWithAction, weekNavigation } from "../templates";
 import { UpcomingForm } from "../upcoming-form";
 import { AppElement } from "./base";
 
@@ -47,7 +49,8 @@ export class HomePage extends AppElement {
     const empty = !clubs.length && !teams.length;
     const meta = teams.length ? this.meta.use(api.meta) : undefined;
     const season = meta?.state === "ready" ? meta.data.seasons.find((item) => item.current)?.id : undefined;
-    const teamIds = teams.filter((team) => team.seasonId === season).map((team) => team.teamId);
+    const gameTeams = teams.filter((team) => settingsFor(teamSettingsKey(team)).includeGames);
+    const teamIds = gameTeams.filter((team) => team.seasonId === season).map((team) => team.teamId);
     const directory = clubs.length || teams.some((team) => team.clubId !== null) ? this.clubs.use(api.clubs) : undefined;
     const byId = new Map<Id, Club>();
     if (directory?.state === "ready") {
@@ -57,7 +60,9 @@ export class HomePage extends AppElement {
       }
       this.renameAliases(directory.data);
     }
-    const clubIds = [...new Set(clubs.map((id) => byId.get(id)?.id ?? id))];
+    const clubIds = [...new Set(clubs.filter((id) => settingsFor(clubSettingsKey(id)).includeGames)
+      .map((id) => byId.get(id)?.id ?? id))];
+    const gamesEnabled = clubIds.length > 0 || gameTeams.length > 0;
     const schedules = this.useSchedules(directory?.state === "loading" ? [] : clubIds, teamIds, season);
     setTitle(t("favourites"));
     return html`<div class="page">
@@ -73,7 +78,10 @@ export class HomePage extends AppElement {
         </div>
         ${this.addLink(t("addFirstFavourite"))}
       </section>` : nothing}
-      ${empty ? nothing : this.weeklyGames(clubIds, teamIds, schedules, meta, !!clubs.length && directory?.state === "loading")}
+      ${empty ? nothing : this.weeklyGames(
+        clubIds, teamIds, schedules, gameTeams.length ? meta : undefined,
+        !!clubIds.length && directory?.state === "loading", gamesEnabled,
+      )}
       ${clubs.length && directory ? this.clubShortcuts(clubs, directory, byId) : nothing}
       ${teams.length ? this.teamShortcuts(teams, byId, meta, season) : nothing}
     </div>`;
@@ -105,7 +113,8 @@ export class HomePage extends AppElement {
   }
 
   private weeklyGames(
-    clubIds: Id[], teamIds: Id[], schedules: ScheduleState[], meta: Loadable<Meta> | undefined, waitingForClubs: boolean,
+    clubIds: Id[], teamIds: Id[], schedules: ScheduleState[], meta: Loadable<Meta> | undefined,
+    waitingForClubs: boolean, gamesEnabled: boolean,
   ) {
     const today = belgianToday();
     const current = mondayOf(today);
@@ -141,7 +150,7 @@ export class HomePage extends AppElement {
 
     return html`<section class="group favourite-games" aria-labelledby="favourite-games">
       <h2 class="group-title" id="favourite-games">${t("games")}</h2>
-      ${weekNavigation(start, current, (week) => setParam("week", week === current ? null : week))}
+      ${gamesEnabled ? weekNavigation(start, current, (week) => setParam("week", week === current ? null : week)) : nothing}
       ${loading ? awaitData({ state: "loading" }, () => nothing) : nothing}
       ${stale ? offlineNote() : nothing}
       ${failures.length ? html`<div class="state state-error" role="alert">
@@ -149,7 +158,10 @@ export class HomePage extends AppElement {
         ${retry.length ? html`<button class="button" type="button" @click=${() => retry.forEach((retrySchedule) => retrySchedule())}>${t("retry")}</button>` : nothing}
       </div>` : nothing}
       ${games.length || (!loading && !failures.length)
-        ? gameList({ games, focus: { clubIds, teamIds }, seriesForms, order: "asc", empty: t("noFavouriteGames"), showFinal: true })
+        ? gameList({
+            games, focus: { clubIds, teamIds }, seriesForms, order: "asc",
+            empty: t(gamesEnabled ? "noFavouriteGames" : "allFavouriteGamesOff"), showFinal: true,
+          })
         : nothing}
     </section>`;
   }
@@ -169,11 +181,20 @@ export class HomePage extends AppElement {
       <h2 class="group-title" id="favourite-clubs">${t("clubs")}</h2>
       ${awaitData(directory, () => nothing)}
       ${directory.state !== "loading" ? html`<ul class="list" data-testid="fav-list">
-        ${ids.map((id) => {
+        ${repeat(ids, (id) => id, (id) => {
           const club = clubs.get(id);
-          const row = club ? clubRowLink(club, "favourite-club", nothing)
-            : linkedRow({ href: `/club/${id}`, title: `${t("club")} #${id}`, trailing: nothing, testId: "favourite-club" });
-          return html`<li>${rowWithAction(row, favouriteToggle(true, () => toggleFavourite(id), "club", { name: club?.name ?? `${t("club")} #${id}` }))}</li>`;
+          const official = club?.name ?? `${t("club")} #${id}`;
+          const title = club ? clubName(club) : clubDisplayName(id, official);
+          const key = clubSettingsKey(id);
+          const settings = settingsFor(key);
+          const status = settings.includeGames ? undefined : t("favouriteGamesOff");
+          const row = club ? clubRowLink(club, "favourite-club", nothing, status)
+            : linkedRow({ href: `/club/${id}`, title, status, trailing: nothing, testId: "favourite-club" });
+          return html`<li>${rowWithAction(
+            row,
+            favouriteSettingsControl(key, official, title, settings, (next) => updateFavouriteSettings(key, next)),
+            favouriteToggle(true, () => toggleFavourite(id), "club", { name: title }),
+          )}</li>`;
         })}
       </ul>` : nothing}
     </section>`;
@@ -183,29 +204,33 @@ export class HomePage extends AppElement {
     return html`<section class="group" aria-labelledby="favourite-teams">
       <h2 class="group-title" id="favourite-teams">${t("teams")}</h2>
       <ul class="list">
-        ${teams.map((team) => {
+        ${repeat(teams, favouriteTeamKey, (team) => {
           const club = team.clubId === null ? undefined : clubs.get(team.clubId);
-          const leading = logo(team.clubId, club?.logo ?? null, team.label, 36);
+          const title = teamDisplayName(team.teamId, team.label, club?.id ?? team.clubId, club?.name, team.seasonId, club?.awbbId);
+          const leading = logo(team.clubId, club?.logo ?? null, title, 36);
           const subtitle = club && clubRowSubtitle(club);
-          return html`<li>
-            ${team.seasonId === season
-              ? rowWithAction(
-                  linkedRow({ href: `/team/${team.teamId}`, title: team.label, subtitle, leading, trailing: nothing, testId: "favourite-team" }),
-                  favouriteToggle(true, () => toggleTeamFavourite(team), "team", { name: team.label }),
-                )
-              : html`<div class="row">
-                  ${leading}
-                  <div class="row-text">
-                    <span class="row-title">${team.label}</span>
-                    ${subtitle ? html`<span class="row-sub">${subtitle}</span>` : nothing}
-                    ${meta?.state === "ready" ? html`<span class="row-sub">${t("teamFavouriteOutdated")}</span>` : nothing}
-                    ${meta?.state === "ready" && team.clubId
-                      ? html`<a class="link-quiet" href=${appPath(`/club/${team.clubId}?view=teams`)}>${t("browseClubTeams")}</a>`
-                      : nothing}
-                  </div>
-                  ${favouriteToggle(true, () => toggleTeamFavourite(team), "team", { name: team.label })}
-                </div>`}
-          </li>`;
+          const key = teamSettingsKey(team);
+          const settings = settingsFor(key);
+          const status = settings.includeGames ? undefined : t("favouriteGamesOff");
+          const row = team.seasonId === season
+            ? linkedRow({ href: `/team/${team.teamId}`, title, subtitle, status, leading, trailing: nothing, testId: "favourite-team" })
+            : html`<div class="row">
+                ${leading}
+                <div class="row-text">
+                  <span class="row-title">${title}</span>
+                  ${subtitle ? html`<span class="row-sub">${subtitle}</span>` : nothing}
+                  ${status ? html`<span class="row-sub">${status}</span>` : nothing}
+                  ${meta?.state === "ready" ? html`<span class="row-sub">${t("teamFavouriteOutdated")}</span>` : nothing}
+                  ${meta?.state === "ready" && team.clubId
+                    ? html`<a class="link-quiet" href=${appPath(`/club/${team.clubId}?view=teams`)}>${t("browseClubTeams")}</a>`
+                    : nothing}
+                </div>
+              </div>`;
+          return html`<li>${rowWithAction(
+            row,
+            favouriteSettingsControl(key, team.label, title, settings, (next) => updateFavouriteSettings(key, next)),
+            favouriteToggle(true, () => toggleTeamFavourite(team), "team", { name: title }),
+          )}</li>`;
         })}
       </ul>
     </section>`;

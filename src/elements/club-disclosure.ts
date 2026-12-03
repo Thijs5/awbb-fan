@@ -1,6 +1,7 @@
 import { html, nothing } from "lit";
 import type { Club, ClubDetail } from "../../shared/types";
 import { Data, api } from "../data";
+import { clubName } from "../favourite-names";
 import { clubTeams, teamRows } from "../club-teams";
 import { navigate } from "../router";
 import { t } from "../store";
@@ -30,11 +31,12 @@ export class ClubDisclosure extends AppElement {
 
   render() {
     const { club } = this;
+    const name = clubName(club);
     return html`<details class="club-disclosure" ?open=${this.open} @toggle=${(e: Event) => (this.open = (e.currentTarget as HTMLDetailsElement).open)}>
       <summary class="row" data-testid="search-result">
-        ${logo(club.id, club.logo, club.name, 36)}
+        ${logo(club.id, club.logo, name, 36)}
         <span class="row-text">
-          <span class="row-title">${club.name}</span>
+          <span class="row-title">${name}</span>
           ${clubRowSubtitle(club) ? html`<span class="row-sub">${clubRowSubtitle(club)}</span>` : nothing}
         </span>
         <span class="disclosure-chevron">${icons.chevron()}</span>
