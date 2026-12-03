@@ -68,10 +68,10 @@ enables page-specific social preview images. Upload the contents of `dist/`
 `mod_rewrite` uses the included `.htaccess`. Settings can go in
 `server/config.php` (see `server/src/Infrastructure/Config.php`).
 
-### Release deployment at /awbb
+### Release deployment at /basket-belgium-scores
 
 The [FTPS workflow](.github/workflows/deploy.yml) tests pushed release tags and
-deploys them to `https://www.dickmans.be/awbb/`. To redeploy a tag, run **Deploy
+deploys them to `https://www.dickmans.be/basket-belgium-scores/`. To redeploy a tag, run **Deploy
 over FTPS** from Actions and enter the release tag. The workflow uploads the
 built frontend and the production PHP files. The server keeps its SQLite cache
 and any local configuration.
@@ -81,7 +81,9 @@ Configure `FTP_HOST`, `FTP_USERNAME`, and `FTP_PATH` in the GitHub
 to the FTPS account's filesystem root. Use `/` only for an account whose root
 is the AWBB web directory. `FTP_PORT` defaults to 21.
 
-For a local build at that mount, run `AWBB_BASE=/awbb/ npm run build`.
+Set `APP_URL` to the public site URL. The workflow uses its path for assets,
+routing, and deployment verification. For a local build at the production
+mount, run `AWBB_BASE=/basket-belgium-scores/ npm run build`.
 
 ### Analytics (optional)
 

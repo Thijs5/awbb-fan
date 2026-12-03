@@ -40,14 +40,17 @@ jobs:
           node-version: 22
           cache: npm
 
-      - name: Build the release for /awbb
+      - name: Build the release for the public URL
         env:
-          AWBB_BASE: /awbb/
+          APP_URL: ${{ vars.APP_URL || 'https://www.dickmans.be/basket-belgium-scores' }}
           VITE_GOATCOUNTER_URL: ${{ vars.GOATCOUNTER_URL }}
         run: |
+          AWBB_BASE=$(node -e 'const { pathname } = new URL(process.env.APP_URL); console.log(pathname.replace(/\/+$/, "") + "/");')
+          export AWBB_BASE
           npm ci
           npm run build
-          grep -Fq 'src="/awbb/assets/' dist/index.html
+          grep -Fq "src=\"${AWBB_BASE}assets/" dist/index.html
+          printf 'APP_URL=%s\nAWBB_BASE=%s\n' "$APP_URL" "$AWBB_BASE" >> "$GITHUB_ENV"
           test -f dist/.htaccess
           mkdir -p dist/server
           cp -a server/.htaccess server/app.php server/autoload.php server/src dist/server/
@@ -99,17 +102,15 @@ jobs:
           LFTP
 
       - name: Verify the deployed site
-        env:
-          APP_URL: ${{ vars.APP_URL || 'https://www.dickmans.be/awbb' }}
         run: |
           app="${APP_URL%/}"
-          asset=$(grep -oE '/awbb/assets/index-[A-Za-z0-9_-]+\.js' "$RUNNER_TEMP/awbb-index.html")
+          asset=$(grep -oE '/assets/index-[A-Za-z0-9_-]+\.js' "$RUNNER_TEMP/awbb-index.html")
           curl --fail --silent --show-error --retry 3 --max-time 30 "$app/" > "$RUNNER_TEMP/awbb-http.html"
-          grep -Fq "$asset" "$RUNNER_TEMP/awbb-http.html"
+          grep -Fq "${AWBB_BASE%/}$asset" "$RUNNER_TEMP/awbb-http.html"
           grep -Fq '/social/home.jpg?v=' "$RUNNER_TEMP/awbb-http.html"
           curl --fail --silent --show-error --max-time 30 "$app/social/home.jpg" -o "$RUNNER_TEMP/awbb-preview.jpg"
           test "$(file --brief --mime-type "$RUNNER_TEMP/awbb-preview.jpg")" = image/jpeg
-          curl --fail --silent --show-error --max-time 30 "${app%/awbb}$asset" >/dev/null
+          curl --fail --silent --show-error --max-time 30 "$app$asset" >/dev/null
           curl --fail --silent --show-error --max-time 30 "$app/api/meta" | jq -e '.seasons | length > 0' >/dev/null
           status=$(curl --silent --show-error --max-time 15 --output /dev/null --write-out '%{http_code}' "$app/server/app.php")
           [[ "$status" == 403 || "$status" == 404 ]]
