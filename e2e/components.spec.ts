@@ -50,12 +50,21 @@ test("the component gallery uses interactive examples and the app theme", async 
     await directory.screenshot({ ...sectionShot, path: `${shots}/70b-hover-component-row.png` });
   }
 
-  const games = gallery.getByRole("region", { name: "Matchs" });
+  const games = gallery.getByRole("region", { name: "Matchs", exact: true });
   await expect(games.getByTestId("game")).toHaveCount(2);
   await games.getByRole("button").click();
   await expect(games.getByTestId("game")).toHaveCount(3);
   await expect(games.getByTestId("game").nth(2).locator(".game-link")).toBeFocused();
   await games.screenshot({ ...sectionShot, path: `${shots}/71-component-game-cards.png` });
+
+  const week = gallery.getByRole("region", { name: "Semaine des matchs", exact: true });
+  await expect(week.getByTestId("game")).toHaveCount(2);
+  const nextWeek = week.getByRole("button", { name: "Semaine suivante" });
+  await nextWeek.press("Enter");
+  await expect(nextWeek).toBeFocused();
+  await expect(week.getByText("Aucun match des favoris cette semaine.")).toBeVisible();
+  await week.getByRole("button", { name: "Revenir à cette semaine" }).click();
+  await expect(week.getByTestId("game")).toHaveCount(2);
 
   const copy = gallery.getByTestId("copy-link");
   await expect(copy).toHaveCount(3);

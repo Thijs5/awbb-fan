@@ -262,6 +262,57 @@ main {
   gap: var(--space-2) var(--space-3);
 }
 
+.favourite-games {
+  gap: var(--space-3);
+  padding-bottom: 6px;
+}
+.favourite-games .empty {
+  margin: 0;
+}
+
+.week-navigation {
+  width: 100%;
+  max-width: 420px;
+  align-self: center;
+  margin-inline: auto;
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  align-items: center;
+  gap: var(--space-3);
+}
+.week-navigation .button {
+  padding: 0;
+}
+.week-navigation .button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.week-navigation .chevron {
+  color: var(--muted);
+}
+.week-previous .chevron {
+  transform: rotate(180deg);
+}
+.week-selection {
+  text-align: center;
+  font: 600 22px/1.1 var(--font-display);
+  font-variant-numeric: tabular-nums;
+}
+.week-current {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 32px;
+  color: var(--muted);
+  font: 600 14px/1.2 var(--font);
+}
+.week-current .link-button {
+  min-height: 32px;
+  padding: 0 6px;
+  color: var(--accent);
+  font: inherit;
+}
+
 .page-title,
 .intro h1,
 .club-head :is(h1, h3),
@@ -956,6 +1007,10 @@ a.row:active {
   font-size: 15px;
   font-variant-numeric: tabular-nums;
   padding-top: 1px;
+}
+.game-final {
+  color: var(--muted);
+  font-size: 13px;
 }
 
 .game-teams {

@@ -8,7 +8,7 @@ import type { Club, FormByTeam, Game, Id, Side, Standing } from "../shared/types
 import type { Loadable } from "./data";
 import { parseColours } from "../shared/colors";
 import { isFlagged, isWinningSide } from "../shared/games";
-import { belgianToday, compactDate, dayHeading, scoringMargin } from "./format";
+import { addDays, belgianToday, compactDate, dayHeading, isWeekStart, scoringMargin, weekRange } from "./format";
 import { LOCALES, type Key } from "./i18n";
 import { kitColourLabel } from "./kit-colours";
 import { getParam, setParam } from "./router";
@@ -239,6 +239,26 @@ export function viewSwitcher<T>(
   </div>`;
 }
 
+export function weekNavigation(start: string, current: string, onChange: (start: string) => void) {
+  const previous = addDays(start, -7);
+  const next = addDays(start, 7);
+  return html`<div class="week-navigation" role="group" aria-label=${t("gameWeek")}>
+    <button class="button week-previous" type="button" aria-label=${t("previousWeek")} title=${t("previousWeek")}
+      ?disabled=${!isWeekStart(previous)} @click=${() => onChange(previous)}>${icons.chevron()}</button>
+    <div class="week-selection">
+      <div role="status"><span class="week-range" tabindex="-1">${weekRange(start, lang.get())}</span></div>
+      <div class="week-current">${start === current ? t("thisWeek")
+        : html`<button class="link-button" type="button" @click=${(event: Event) => {
+            const button = event.currentTarget as HTMLButtonElement;
+            button.closest(".week-navigation")?.querySelector<HTMLElement>(".week-range")?.focus({ preventScroll: true });
+            onChange(current);
+          }}>${t("backToThisWeek")}</button>`}</div>
+    </div>
+    <button class="button" type="button" aria-label=${t("nextWeek")} title=${t("nextWeek")}
+      ?disabled=${!isWeekStart(next)} @click=${() => onChange(next)}>${icons.chevron()}</button>
+  </div>`;
+}
+
 /** Toggle chips: any number can be on; the "all" chip clears the selection. */
 export function multiChips<T>(label: string, allLabel: string, selected: T[], options: (Option<T> & { action?: TemplateResult })[], onChange: (v: T[]) => void) {
   const toggle = (v: T) => onChange(selected.includes(v) ? selected.filter((x) => x !== v) : [...selected, v]);
@@ -290,14 +310,16 @@ export const normalize = (s: string) =>
 
 // ---------- games ----------
 
-/** Highlight: clubs (club pages, favourites) or one team (team and match pages). */
+/** Highlight saved clubs and teams, or focus on a single team. */
 export interface Focus {
   clubIds?: Id[];
+  teamIds?: Id[];
   teamId?: Id | null;
 }
 
 const isFocus = (side: Side, f: Focus) =>
-  f.teamId ? side.teamId === f.teamId : side.clubId !== null && !!f.clubIds?.includes(side.clubId);
+  f.teamId ? side.teamId === f.teamId
+    : !!f.teamIds?.includes(side.teamId) || (side.clubId !== null && !!f.clubIds?.includes(side.clubId));
 
 export function matchLink(game: Game, label = `${game.home.team} – ${game.away.team} · ${dayHeading(game.date, lang.get(), { today: t("today"), tomorrow: t("tomorrow") })}`) {
   return html`<a class="game-link" href=${appPath(`/match/${game.seriesId}/${game.id}`)} aria-label=${label}>${icons.chevron()}</a>`;
@@ -357,16 +379,16 @@ export function resultBadge(game: Game, focus: Focus) {
 export function gameCard(
   game: Game,
   opts: { focus?: Focus; showSeries?: boolean; timeColumn?: boolean; dateInCard?: boolean;
-    formByTeam?: FormByTeam } = {},
+    showFinal?: boolean; formByTeam?: FormByTeam } = {},
 ) {
-  const { focus = {}, showSeries = true, timeColumn = true, dateInCard = false, formByTeam } = opts;
+  const { focus = {}, showSeries = true, timeColumn = true, dateInCard = false, showFinal = false, formByTeam } = opts;
   const played = game.status === "played";
   const flagged = isFlagged(game);
   const showLead = dateInCard || timeColumn;
   const lead = flagged
     ? gameStatusTag(game)
     : played
-      ? resultBadge(game, focus)
+      ? (showFinal ? html`<span class="game-final">${t("gameFinal")}</span>` : resultBadge(game, focus))
       : (game.time ?? "–");
   const line = (side: Side, other: Side) => {
     const ours = isFocus(side, focus);
@@ -395,19 +417,20 @@ export function gameList(opts: {
   /** Results lists without a club context have nothing to show in the left column. */
   timeColumn?: boolean;
   dateInCard?: boolean;
+  showFinal?: boolean;
   standings?: Standing[];
   seriesForms?: ReadonlyMap<Id, FormByTeam>;
-  limit: number;
-  onMore: () => void;
+  limit?: number;
+  onMore?: () => void;
 }) {
-  const { games, focus, order, empty, showSeries = true, timeColumn = true, dateInCard = false, standings, seriesForms, limit, onMore } = opts;
+  const { games, focus, order, empty, showSeries = true, timeColumn = true, dateInCard = false, showFinal, standings, seriesForms, limit = games.length, onMore } = opts;
   if (!games.length) return emptyState(empty);
   const today = belgianToday();
   const sorted = order === "asc" ? games : [...games].reverse();
   const visible = sorted.slice(0, limit);
   const formByTeam = standings && Object.fromEntries(standings.map((row) => [row.teamId, row.form]));
   const cards = (list: Game[]) => html`<div class="day-games">${list.map((g) =>
-    gameCard(g, { focus, showSeries, timeColumn, dateInCard,
+    gameCard(g, { focus, showSeries, timeColumn, dateInCard, showFinal,
       formByTeam: seriesForms?.get(g.seriesId) ?? formByTeam }))}</div>`;
   const days: [string, Game[]][] = [];
   for (const g of dateInCard ? [] : visible) {
@@ -422,7 +445,7 @@ export function gameList(opts: {
         ${cards(list)}
       </section>`,
     )}
-    ${sorted.length > limit ? showMoreButton(onMore) : nothing}
+    ${onMore && sorted.length > limit ? showMoreButton(onMore) : nothing}
   </div>`;
 }
 

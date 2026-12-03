@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { parseColours } from "../shared/colors";
 import { meetings, parseId } from "../shared/games";
 import type { Game } from "../shared/types";
-import { initials, teamLabel } from "../src/format";
+import { addDays, belgianToday, initials, isWeekStart, mondayOf, teamLabel, weekRange } from "../src/format";
 import { kitColourLabel } from "../src/kit-colours";
 import { games as galleryGames, standings as galleryStandings } from "../src/elements/component-examples";
 import { seriesAchievements, seriesScoring } from "../src/series-stats";
@@ -25,6 +25,22 @@ describe("names", () => {
     expect(teamLabel("PU14H CRBB The Runners", "CRBB The Runners")).toBe("PU14H");
     expect(initials("CRBB The Runners")).toBe("CRB");
     expect(initials("Royal Nivelles")).toBe("RN");
+  });
+});
+
+describe("Belgian weeks", () => {
+  it("uses Brussels midnight to switch weeks across daylight saving time", () => {
+    expect(mondayOf(belgianToday(new Date("2026-03-29T21:59:59Z")))).toBe("2026-03-23");
+    expect(mondayOf(belgianToday(new Date("2026-03-29T22:00:00Z")))).toBe("2026-03-30");
+  });
+
+  it("validates calendar Mondays and preserves both years in a cross-year range", () => {
+    expect(isWeekStart("2026-02-30")).toBe(false); // Some engines normalize it to Monday, 2 March.
+    expect(isWeekStart("2026-04-00")).toBe(false);
+    expect(isWeekStart("2026-12-29")).toBe(false);
+    expect(isWeekStart("2026-12-28")).toBe(true);
+    expect(addDays("2026-12-28", 6)).toBe("2027-01-03");
+    expect(weekRange("2026-12-28", "nl")).toMatch(/2026.*2027/);
   });
 });
 

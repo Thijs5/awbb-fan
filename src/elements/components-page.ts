@@ -1,14 +1,14 @@
 import { html, type TemplateResult } from "lit";
 import { directionsUrl } from "../../shared/games";
 import { chosenCompetitions, competitionFilter } from "../club-teams";
-import { belgianToday } from "../format";
+import { addDays, belgianToday, isWeekStart, mondayOf } from "../format";
 import { appPath } from "../paths";
 import { getParam, setParam, setTitle, visibleLimit } from "../router";
 import { t } from "../store";
 import { filteredTeamLink, teamResultList, teamUpcomingSchedule } from "../team-games";
 import {
   awaitData, chips, clubHeading, clubRowLink, clubRowSubtitle, emptyState, favouriteToggle, gameCard, gameList, icons, kit, kitSwatches,
-  linkedRow, logo, matchupStats, multiChips, offlineNote, searchField, segmented, shareMatchButton, standingsView, viewSwitcher,
+  linkedRow, logo, matchupStats, multiChips, offlineNote, searchField, segmented, shareMatchButton, standingsView, viewSwitcher, weekNavigation,
 } from "../templates";
 import { AppElement } from "./base";
 import { auderghem, games, runners, seriesId, standings } from "./component-examples";
@@ -56,6 +56,9 @@ export class ComponentsPage extends AppElement {
     const showWorst = getParam("demoAchievements") === "worst";
     const grouped = getParam("layout") === "grouped";
     const today = belgianToday();
+    const currentWeek = mondayOf(today);
+    const wantedWeek = getParam("demoWeek");
+    const week = isWeekStart(wantedWeek) ? wantedWeek : currentWeek;
     const focus = { teamId: standings[0].teamId };
     const exampleTeam = games[0].away;
     return html`<div class="page component-gallery">
@@ -122,6 +125,13 @@ export class ComponentsPage extends AppElement {
 
       ${section("game-cards", t("games"), html`
         ${gameList({ games, focus, order: "asc", empty: t("noGames"), limit: visibleLimit(2), onMore: () => setParam("limit", String(games.length)) })}
+      `)}
+      ${section("week-navigation", t("gameWeek"), html`
+        ${weekNavigation(week, currentWeek, (start) => setParam("demoWeek", start === currentWeek ? null : start))}
+        ${gameList({
+          games: week === currentWeek ? [{ ...games[0], date: addDays(week, 2) }, { ...games[1], date: addDays(week, 5) }] : [],
+          focus: { clubIds: [auderghem.id], teamIds: [focus.teamId] }, order: "asc", empty: t("noFavouriteGames"), showFinal: true,
+        })}
       `)}
       ${section("recent-form", t("formRecent"), html`
         ${gameList({ games: games.slice(1, 2), standings, focus,

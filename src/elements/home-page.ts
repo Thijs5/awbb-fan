@@ -1,16 +1,21 @@
 import { html, nothing } from "lit";
-import type { Club, Id, Meta } from "../../shared/types";
-import { parseId } from "../../shared/games";
+import type { Club, ClubDetail, Game, Id, Meta, TeamDetail } from "../../shared/types";
+import { compareIds, hasScore, parseId } from "../../shared/games";
 import { Data, api, type Loadable } from "../data";
+import { addDays, belgianToday, isWeekStart, mondayOf } from "../format";
 import { appPath } from "../paths";
-import { navigate, setTitle } from "../router";
+import { getParam, navigate, setParam, setTitle } from "../router";
 import { favouriteTeamKey, favouriteTeams, favourites, renameFavourites, t, toggleFavourite, toggleTeamFavourite, type FavouriteTeam } from "../store";
-import { awaitData, clubRowLink, clubRowSubtitle, favouriteToggle, icons, linkedRow, logo, rowWithAction } from "../templates";
+import { awaitData, clubRowLink, clubRowSubtitle, favouriteToggle, gameList, icons, linkedRow, logo, offlineNote, rowWithAction, weekNavigation } from "../templates";
 import { AppElement } from "./base";
+
+type Schedule = ClubDetail | TeamDetail;
+type ScheduleState = Loadable<Schedule> | { state: "wrong-season" };
 
 export class HomePage extends AppElement {
   private clubs = new Data<Club[]>(this);
   private meta = new Data<Meta>(this);
+  private schedules = new Map<string, Data<Schedule>>();
 
   protected updated() {
     if (!this.isConnected) return;
@@ -38,6 +43,9 @@ export class HomePage extends AppElement {
     const clubs = favourites.get();
     const teams = favouriteTeams.get();
     const empty = !clubs.length && !teams.length;
+    const meta = teams.length ? this.meta.use(api.meta) : undefined;
+    const season = meta?.state === "ready" ? meta.data.seasons.find((item) => item.current)?.id : undefined;
+    const teamIds = teams.filter((team) => team.seasonId === season).map((team) => team.teamId);
     const directory = clubs.length || teams.some((team) => team.clubId !== null) ? this.clubs.use(api.clubs) : undefined;
     const byId = new Map<Id, Club>();
     if (directory?.state === "ready") {
@@ -47,6 +55,8 @@ export class HomePage extends AppElement {
       }
       this.renameAliases(directory.data);
     }
+    const clubIds = [...new Set(clubs.map((id) => byId.get(id)?.id ?? id))];
+    const schedules = this.useSchedules(directory?.state === "loading" ? [] : clubIds, teamIds, season);
     setTitle(t("favourites"));
     return html`<div class="page">
       <header class="favourites-heading">
@@ -61,9 +71,82 @@ export class HomePage extends AppElement {
         </div>
         ${this.addLink(t("addFirstFavourite"))}
       </section>` : nothing}
+      ${empty ? nothing : this.weeklyGames(clubIds, teamIds, schedules, meta, !!clubs.length && directory?.state === "loading")}
       ${clubs.length && directory ? this.clubShortcuts(clubs, directory, byId) : nothing}
-      ${teams.length ? this.teamShortcuts(teams, byId) : nothing}
+      ${teams.length ? this.teamShortcuts(teams, byId, meta, season) : nothing}
     </div>`;
+  }
+
+  private useSchedules(clubIds: Id[], teamIds: Id[], season: number | undefined): ScheduleState[] {
+    const urls = new Set([...clubIds.map(api.club), ...teamIds.map(api.team)]);
+    for (const [url, request] of this.schedules) {
+      if (urls.has(url)) continue;
+      request.hostDisconnected();
+      this.removeController(request);
+      this.schedules.delete(url);
+    }
+
+    return [...urls].map((url) => {
+      let request = this.schedules.get(url);
+      if (!request) {
+        request = new Data<Schedule>(this);
+        this.schedules.set(url, request);
+      }
+      const data = request.use(url);
+      // The URL is shared with the public team page, so an offline copy can be
+      // from an earlier season. Never mix it into a current favourite's games.
+      if (data.state === "ready" && "team" in data.data && data.data.seasonId !== season) {
+        return { state: "wrong-season" };
+      }
+      return data;
+    });
+  }
+
+  private weeklyGames(
+    clubIds: Id[], teamIds: Id[], schedules: ScheduleState[], meta: Loadable<Meta> | undefined, waitingForClubs: boolean,
+  ) {
+    const current = mondayOf(belgianToday());
+    const requested = getParam("week");
+    const start = isWeekStart(requested) ? requested : current;
+    const end = addDays(start, 6);
+    const loading = waitingForClubs || meta?.state === "loading" || schedules.some((data) => data.state === "loading");
+    const failures = schedules.filter((data) => data.state === "error" || data.state === "wrong-season");
+    if (meta?.state === "error") failures.push(meta);
+    const ready = schedules.filter((data) => data.state === "ready");
+    const stale = ready.some((data) => data.stale) || (!navigator.onLine && ready.length > 0);
+
+    // Keep the freshest copy when a match appears in more than one schedule.
+    const matches = new Map<string, { game: Game; updatedAt: number }>();
+    for (const schedule of ready) {
+      const updatedAt = schedule.updatedAt ?? 0;
+      for (const game of schedule.data.games) {
+        const key = `${game.seriesId}/${game.id}`;
+        const previous = matches.get(key);
+        if (!previous || updatedAt > previous.updatedAt ||
+          (updatedAt === previous.updatedAt && hasScore(game) && !hasScore(previous.game))) {
+          matches.set(key, { game, updatedAt });
+        }
+      }
+    }
+    const games = [...matches.values()].map(({ game }) => game)
+      .filter((game) => game.date >= start && game.date <= end)
+      .sort((a, b) => a.date.localeCompare(b.date) ||
+        (a.time?.padStart(5, "0") ?? "99").localeCompare(b.time?.padStart(5, "0") ?? "99") || compareIds(a.id, b.id));
+    const retry = failures.flatMap((failure) => failure.state === "error" && !failure.notFound ? [failure.retry] : []);
+
+    return html`<section class="group favourite-games" aria-labelledby="favourite-games">
+      <h2 class="group-title" id="favourite-games">${t("games")}</h2>
+      ${weekNavigation(start, current, (week) => setParam("week", week === current ? null : week))}
+      ${loading ? awaitData({ state: "loading" }, () => nothing) : nothing}
+      ${stale ? offlineNote() : nothing}
+      ${failures.length ? html`<div class="state state-error" role="alert">
+        <p>${t("favouriteGamesUnavailable")}</p>
+        ${retry.length ? html`<button class="button" type="button" @click=${() => retry.forEach((retrySchedule) => retrySchedule())}>${t("retry")}</button>` : nothing}
+      </div>` : nothing}
+      ${games.length || (!loading && !failures.length)
+        ? gameList({ games, focus: { clubIds, teamIds }, order: "asc", empty: t("noFavouriteGames"), showFinal: true })
+        : nothing}
+    </section>`;
   }
 
   /** Club favourites saved under an AWBB id that is now a Flemish club's alias. */
@@ -91,12 +174,9 @@ export class HomePage extends AppElement {
     </section>`;
   }
 
-  private teamShortcuts(teams: FavouriteTeam[], clubs: ReadonlyMap<Id, Club>) {
-    const meta = this.meta.use(api.meta);
-    const season = meta.state === "ready" ? meta.data.seasons.find((item) => item.current)?.id : undefined;
+  private teamShortcuts(teams: FavouriteTeam[], clubs: ReadonlyMap<Id, Club>, meta: Loadable<Meta> | undefined, season: number | undefined) {
     return html`<section class="group" aria-labelledby="favourite-teams">
       <h2 class="group-title" id="favourite-teams">${t("teams")}</h2>
-      ${awaitData(meta, () => nothing)}
       <ul class="list">
         ${teams.map((team) => {
           const club = team.clubId === null ? undefined : clubs.get(team.clubId);
@@ -113,8 +193,8 @@ export class HomePage extends AppElement {
                   <div class="row-text">
                     <span class="row-title">${team.label}</span>
                     ${subtitle ? html`<span class="row-sub">${subtitle}</span>` : nothing}
-                    ${meta.state === "ready" ? html`<span class="row-sub">${t("teamFavouriteOutdated")}</span>` : nothing}
-                    ${meta.state === "ready" && team.clubId
+                    ${meta?.state === "ready" ? html`<span class="row-sub">${t("teamFavouriteOutdated")}</span>` : nothing}
+                    ${meta?.state === "ready" && team.clubId
                       ? html`<a class="link-quiet" href=${appPath(`/club/${team.clubId}?view=teams`)}>${t("browseClubTeams")}</a>`
                       : nothing}
                   </div>

@@ -24,6 +24,24 @@ export function addDays(date: string, n: number): string {
   return d.toISOString().slice(0, 10);
 }
 
+export function mondayOf(date: string): string {
+  const weekday = asUtc(date).getUTCDay();
+  return addDays(date, -((weekday + 6) % 7));
+}
+
+/** Accept only real ISO Mondays with a whole week in the four-digit year range. */
+export function isWeekStart(value: string | null): value is string {
+  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value) || value.startsWith("0000")) return false;
+  const date = asUtc(value);
+  return date.getUTCDay() === 1 && addDays(value, 0) === value && addDays(value, 6)[0] !== "+";
+}
+
+export function weekRange(start: string, lang: Lang): string {
+  return new Intl.DateTimeFormat(LOCALES[lang], {
+    day: "numeric", month: "short", year: "numeric", timeZone: "UTC",
+  }).formatRange(asUtc(start), asUtc(addDays(start, 6)));
+}
+
 function cap(s: string) {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }

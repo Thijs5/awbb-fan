@@ -1,4 +1,5 @@
-import { CLUB, SERIES, TEAM, expect, isDesktop, shot, test } from "./helpers";
+import type { ClubDetail, Game } from "../shared/types";
+import { CLUB, SERIES, TEAM, chooseLanguage, expect, isDesktop, shot, test } from "./helpers";
 
 const AUDERGHEM = 1282;
 const teamLabel = "P3D CRBB The Runners B";
@@ -156,7 +157,7 @@ test.describe("favourite teams", () => {
     await shot(page, info, "58-favourite-team-initials", { fullPage: false });
   });
 
-  test("mixed shortcuts fetch only the selected club or team", async ({ page }, info) => {
+  test("mixed shortcuts reuse the schedules loaded for the weekly games", async ({ page }, info) => {
     await page.goto(`/club/${CLUB}`);
     await page.getByTestId("favourite-toggle").click();
     await page.goto(`/team/${TEAM}`);
@@ -170,7 +171,8 @@ test.describe("favourite teams", () => {
     await expect(team).toHaveAttribute("href", `/team/${TEAM}`);
     await expect(team.locator(".row-sub")).toHaveText("Bruxelles (Forest) · Bxl-BW");
     expect(requests.filter((path) => path === "/api/clubs")).toHaveLength(1);
-    expect(requests.some((path) => /^\/api\/(teams|clubs)\//.test(path))).toBe(false);
+    await expect.poll(() => requests.filter((path) => /^\/api\/(teams|clubs)\//.test(path)).sort())
+      .toEqual([`/api/clubs/${CLUB}`, `/api/teams/${TEAM}`]);
     await shot(page, info, "56-mixed-favourites", { fullPage: false });
     if (isDesktop(info)) {
       await team.hover();
@@ -258,6 +260,101 @@ test.describe("favourite teams", () => {
     await expect(page.getByRole("button", { name: "Réessayer" })).toBeVisible();
     await page.getByTestId("favourite-toggle").click();
     await expect(page.getByRole("heading", { name: "Pas encore de favoris" })).toBeVisible();
+  });
+});
+
+test.describe("weekly favourite games", () => {
+  test.use({ fav: CLUB });
+
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript((saved) => {
+      if (!localStorage.getItem("favouriteTeams")) localStorage.setItem("favouriteTeams", JSON.stringify([saved]));
+    }, { seasonId: 75, teamId: TEAM, clubId: CLUB, label: teamLabel });
+  });
+
+  test("browses a mixed week, deduplicates games and restores the week from history", async ({ page, request }, info) => {
+    const url = `/api/clubs/${CLUB}`;
+    const club = (await (await request.get(url)).json()) as ClubDetail;
+    const final = club.games.find((game) => game.id === 497112)!;
+    const fixture = club.games.find((game) => game.id === 470426)!;
+    const played: Game = {
+      ...final, date: "2026-12-02",
+      home: { ...final.home, team: "ASA Saint-Hubert de Boitsfort – Équipe Seniors A", score: 102 },
+    };
+    // Include a result during this week and fixture copies from both schedules.
+    await page.route(`**${url}`, (route) => route.fulfill({ json: { ...club, games: [fixture, played] } }));
+    const requests: string[] = [];
+    page.on("request", (req) => {
+      const path = new URL(req.url()).pathname;
+      if (/^\/api\/(clubs|teams)\//.test(path)) requests.push(path);
+    });
+
+    await page.goto("/");
+    const week = page.getByRole("region", { name: "Matchs", exact: true });
+    const games = week.getByTestId("game");
+    const previous = week.getByRole("button", { name: "Semaine précédente" });
+    const next = week.getByRole("button", { name: "Semaine suivante" });
+    const matchup = week.locator(`a[href="/match/${SERIES}/470426"]`);
+    await expect(week.getByText("Cette semaine")).toBeVisible();
+    await expect(games).toHaveCount(2);
+    await expect(games.first()).toContainText("Terminé");
+    await expect(games.first()).toContainText("102");
+    await expect(games.first()).toContainText(played.home.team);
+    await expect(games.first().locator(".team-line.is-ours")).toContainText("CRBB The Runners C");
+    await expect(games.last()).toContainText("17:00");
+    await expect(matchup).toHaveCount(1);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(await page.evaluate(() => innerWidth));
+    await shot(page, info, "60-favourites-current-week");
+    if (isDesktop(info)) {
+      await next.hover();
+      await shot(page, info, "60b-hover-next-week", { fullPage: false });
+    }
+
+    await previous.click();
+    await expect(page).toHaveURL("/?week=2026-11-23");
+    await expect(week.getByText("Aucun match des favoris cette semaine.")).toBeVisible();
+    await expect(page.getByTestId("favourite-club")).toBeVisible();
+    await shot(page, info, "61-favourites-empty-week", { fullPage: false });
+    await next.press("Enter");
+    await expect(next).toBeFocused();
+    await expect(games).toHaveCount(2);
+    await next.press("Enter");
+    await expect(page).toHaveURL("/?week=2026-12-07");
+    await expect(games).toHaveCount(1);
+    const nextGame = week.locator(`a[href="/match/${SERIES}/470416"]`);
+    await expect(nextGame).toBeVisible();
+    expect(requests.sort()).toEqual([url, `/api/teams/${TEAM}`]);
+    await shot(page, info, "62-favourites-next-week", { fullPage: false });
+    await nextGame.locator(".chevron").click();
+    await expect(page).toHaveURL(`/match/${SERIES}/470416`);
+    await page.goBack();
+    await expect(page).toHaveURL("/?week=2026-12-07");
+    await expect(nextGame).toBeVisible();
+
+    await page.goto("/?week=2026-12-28");
+    await chooseLanguage(page, "NL");
+    const range = page.getByRole("group", { name: "Wedstrijdweek" }).getByRole("status");
+    await expect(range).toHaveText(/2026.*2027/);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(await page.evaluate(() => innerWidth));
+    await shot(page, info, "63-favourites-new-year", { fullPage: false });
+    await page.getByRole("button", { name: "Terug naar deze week" }).press("Enter");
+    await expect(page).toHaveURL("/");
+    await expect(range.locator(".week-range")).toBeFocused();
+  });
+
+  test("keeps games from available favourites visible while a failed schedule can be retried", async ({ page }) => {
+    let attempts = 0;
+    await page.route(`**/api/clubs/${CLUB}`, (route) => ++attempts === 1 ? route.fulfill({ status: 503 }) : route.continue());
+    await page.goto("/");
+    const week = page.getByRole("region", { name: "Matchs", exact: true });
+    const games = week.getByTestId("game");
+    await expect(week.getByRole("alert")).toContainText("Certains matchs de vos favoris sont indisponibles.");
+    await expect(games).toHaveCount(1);
+    await expect(games.first()).toContainText("CRBB The Runners B");
+    await week.getByRole("button", { name: "Réessayer" }).click();
+    await expect(week.getByRole("alert")).toHaveCount(0);
+    await expect(games).not.toHaveCount(1);
+    expect(attempts).toBe(2);
   });
 });
 
