@@ -146,20 +146,29 @@ export class AwbbApp extends AppElement {
       <footer class="footer">
         <div class="footer-inner">
           <div class="footer-about">
-            <p class="footer-title">${t("footer")}</p>
-            ${analyticsConfigured() ? html`<p>${t("footerStats")}</p>` : nothing}
-            <a class="footer-code" href="https://github.com/Thijs5/awbb-fan">GitHub</a>
+            <p class="footer-name">Belgium Basket Scores</p>
+            <p>${t("footer")}</p>
+            ${analyticsConfigured() ? html`<p class="footer-stats">${t("footerStats")}</p>` : nothing}
           </div>
-          <div class="footer-sources">
-            <p class="footer-title">${t("footerSources")}</p>
-            <div class="footer-logos">
-              <a href="https://www.awbb.be/">
-                <img src=${appPath("/brand/awbb.webp")} alt="AWBB" width="58" height="36" loading="lazy" />
+          <div class="footer-links">
+            <nav aria-labelledby="footer-sources">
+              <h2 class="footer-title" id="footer-sources">${t("footerSources")}</h2>
+              <a class="footer-link" href="https://www.awbb.be/">
+                <span>AWBB</span>
+                <img class="footer-awbb-light footer-mark-light" src=${appPath("/brand/awbb-standard.webp")} alt="" width="47" height="24" loading="lazy" />
+                <img class="footer-awbb-dark footer-mark-dark" src=${appPath("/brand/awbb-standard-dark.webp")} alt="" width="47" height="24" loading="lazy" />
               </a>
-              <a href="https://www.basketbal.vlaanderen/">
-                <img src=${appPath("/brand/basketbal-vlaanderen.webp")} alt="Basketbal Vlaanderen" width="112" height="30" loading="lazy" />
+              <a class="footer-link" href="https://www.basketbal.vlaanderen/">
+                <span>Basketbal Vlaanderen</span>
+                <img class="footer-mark-light" src=${appPath("/brand/basketbal-vlaanderen.webp")} alt="" width="74" height="20" loading="lazy" />
+                <img class="footer-mark-dark" src=${appPath("/brand/basketbal-vlaanderen-dark.webp")} alt="" width="74" height="20" loading="lazy" />
               </a>
-            </div>
+            </nav>
+            <a class="footer-link footer-repository" href="https://github.com/Thijs5/awbb-fan">
+              <span>${t("footerCode")}</span>
+              <img class="footer-mark-light" src=${appPath("/brand/github.webp")} alt="GitHub" width="79" height="18" loading="lazy" />
+              <img class="footer-mark-dark" src=${appPath("/brand/github-dark.webp")} alt="GitHub" width="79" height="18" loading="lazy" />
+            </a>
           </div>
         </div>
       </footer>

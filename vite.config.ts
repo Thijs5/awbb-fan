@@ -24,7 +24,9 @@ function offlineShell(): Plugin {
       await writeFile(manifestPath, JSON.stringify(manifest, null, 2) + "\n");
       const staticFiles = ["index.html", "manifest.webmanifest",
         "icon.svg", "apple-touch-icon.png", "icon-192.png", "icon-512.png", "icon-maskable-512.png",
-        "brand/awbb.webp", "brand/basketbal-vlaanderen.webp"];
+        "brand/awbb-standard.webp", "brand/awbb-standard-dark.webp",
+        "brand/basketbal-vlaanderen.webp", "brand/basketbal-vlaanderen-dark.webp",
+        "brand/github.webp", "brand/github-dark.webp"];
       const bundles = Object.keys(bundle).filter((file) => /\.(js|css|woff2)$/.test(file)).sort();
       const workerPath = resolve(out, "sw.js");
       const worker = await readFile(workerPath, "utf8");

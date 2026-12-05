@@ -39,13 +39,15 @@ test("favourite schedules report actual progress and show available games while 
     const progress = week.getByRole("progressbar");
     await expect(progress).toHaveAccessibleName("Recherche des calendriers de vos favoris…");
     await expect(progress).not.toHaveAttribute("value");
+    await expect(page.locator(".loading-track")).toHaveCount(1);
     await expect(week.getByTestId("game")).toHaveCount(0);
     if (isDesktop(info)) await week.getByRole("button", { name: "Semaine suivante" }).hover();
     await shot(page, info, "first-load-preparing", { fullPage: false });
 
     directory.release();
     season.release();
-    await expect(progress).toHaveAccessibleName("Chargement des calendriers · 1/2");
+    await expect(progress).toHaveAccessibleName("Chargement des calendriers");
+    await expect(week.getByText("1 / 2", { exact: true })).toBeVisible();
     await expect(progress).toHaveAttribute("value", "1");
     await expect(progress).toHaveAttribute("max", "2");
     const availableGame = week.getByTestId("game").filter({ hasText: "CRBB The Runners B" });

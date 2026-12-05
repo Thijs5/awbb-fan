@@ -37,8 +37,8 @@ test("reopens favourite games and a visited standings page offline", async ({ co
   await expect(savedGames.getByText("Pas de connexion Internet")).toBeVisible();
   await expect(savedGames.getByText("Les dernières données enregistrées sont affichées.")).toBeVisible();
   await shot(page, info, "90a-offline-favourites-home", { fullPage: false });
-  await expect.poll(() => page.getByRole("contentinfo").getByRole("img").evaluateAll((logos) =>
-    logos.length === 2 && logos.every((logo) => (logo as HTMLImageElement).naturalWidth > 0),
+  await expect.poll(() => page.locator(".footer-link img:visible").evaluateAll((logos) =>
+    logos.length === 3 && logos.every((logo) => (logo as HTMLImageElement).naturalWidth > 0),
   )).toBe(true);
   await page.getByTestId("favourite-club").click();
   await page.getByRole("tab", { name: /Résultats/ }).click();

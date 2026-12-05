@@ -18,8 +18,9 @@ ADR 0005. Resolve old club IDs through the club directory when available.
 
 Start schedules for already-canonical VBL club IDs while the directory loads.
 Show the stage while resolving club and season data, then use the number of
-settled schedule requests to report progress. Display matches as soon as any
-schedule is ready, including when another schedule needs a retry.
+settled schedule requests to report progress on a slim meter. While the
+directory loads, the saved clubs section uses a short text status. Display
+matches as soon as any schedule is ready, including when another needs a retry.
 
 Combine games by their public match identity (series ID and game ID). Select
 a Monday through Sunday range in Brussels local time and filter the schedules

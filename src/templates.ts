@@ -46,6 +46,7 @@ export const icons = {
     html`<svg class="chevron" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m9 6 6 6-6 6" /></svg>`,
   search: () => svgIcon(svg`<circle cx="11" cy="11" r="6.5" /><path d="m16 16 4 4" />`, 18),
   plus: () => svgIcon(svg`<path d="M12 5v14M5 12h14" />`, 18),
+  minus: () => svgIcon(svg`<path d="M5 12h14" />`, 18),
   close: () => svgIcon(svg`<path d="m6 6 12 12M18 6 6 18" />`, 18),
   settings: () => svgIcon(svg`<path d="M10 3h4l.7 2.8 2 .9 2.5-1.3 2 3.5-2.1 2v2.2l2.1 2-2 3.5-2.5-1.3-2 .9-.7 2.8h-4l-.7-2.8-2-.9-2.5 1.3-2-3.5 2.1-2v-2.2l-2.1-2 2-3.5 2.5 1.3 2-.9z" /><circle cx="12" cy="12" r="3" />`, 20),
   sun: () => svgIcon(svg`<circle cx="12" cy="12" r="4" /><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5" />`, 18),
@@ -211,8 +212,14 @@ export function savedDataNotice(connected: boolean, updatedAt?: number) {
 
 export function loadingProgress(label: string, progress?: { done: number; total: number }) {
   return html`<div class="loading-progress" role="status">
-    <span>${label}</span>
-    <progress aria-label=${label} max=${progress?.total ?? 1} value=${progress?.done ?? nothing}></progress>
+    <div class="loading-progress-label">
+      <span>${label}</span>
+      ${progress ? html`<span>${progress.done} / ${progress.total}</span>` : nothing}
+    </div>
+    <progress class="visually-hidden" aria-label=${label} max=${progress?.total ?? 1} value=${progress?.done ?? nothing}></progress>
+    <div class="loading-track" ?data-indeterminate=${!progress} aria-hidden="true">
+      <div class="loading-fill" style=${progress ? `width:${100 * progress.done / progress.total}%` : nothing}></div>
+    </div>
   </div>`;
 }
 
@@ -314,17 +321,15 @@ export function weekNavigation(start: string, current: string, onChange: (start:
   return html`<div class="week-navigation" role="group" aria-label=${t("gameWeek")}>
     <button class="button week-previous" type="button" aria-label=${t("previousWeek")} title=${t("previousWeek")}
       ?disabled=${!isWeekStart(previous)} @click=${() => onChange(previous)}>${icons.chevron()}</button>
-    <div class="week-selection">
-      <div role="status"><span class="week-range" tabindex="-1">${weekRange(start, lang.get())}</span></div>
-      <div class="week-current">${start === current ? t("thisWeek")
-        : html`<button class="link-button" type="button" @click=${(event: Event) => {
-            const button = event.currentTarget as HTMLButtonElement;
-            button.closest(".week-navigation")?.querySelector<HTMLElement>(".week-range")?.focus({ preventScroll: true });
-            onChange(current);
-          }}>${t("showCurrentWeek")}</button>`}</div>
-    </div>
-    <button class="button" type="button" aria-label=${t("nextWeek")} title=${t("nextWeek")}
+    <div class="week-selection" role="status"><span class="week-range" tabindex="-1">${weekRange(start, lang.get())}</span></div>
+    <button class="button week-next" type="button" aria-label=${t("nextWeek")} title=${t("nextWeek")}
       ?disabled=${!isWeekStart(next)} @click=${() => onChange(next)}>${icons.chevron()}</button>
+    <div class="week-current">${start === current ? t("thisWeek")
+      : html`<button class="link-button" type="button" @click=${(event: Event) => {
+          const button = event.currentTarget as HTMLButtonElement;
+          button.closest(".week-navigation")?.querySelector<HTMLElement>(".week-range")?.focus({ preventScroll: true });
+          onChange(current);
+        }}>${t("showCurrentWeek")}</button>`}</div>
   </div>`;
 }
 

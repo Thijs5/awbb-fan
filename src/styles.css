@@ -15,7 +15,7 @@ body {
   background: var(--bg);
   color: var(--ink);
   font-family: var(--font);
-  font-size: 16px;
+  font-size: 1rem;
   line-height: 1.45;
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
@@ -67,7 +67,7 @@ h3 {
   color: var(--muted);
 }
 .small {
-  font-size: 14px;
+  font-size: 0.875rem;
 }
 .center {
   text-align: center;
@@ -107,7 +107,7 @@ h3 {
   display: block;
 }
 .brand-name {
-  font: 800 24px/1 "Barlow Condensed", sans-serif;
+  font: 800 1.5rem/1 "Barlow Condensed", sans-serif;
   letter-spacing: 0.02em;
 }
 
@@ -157,7 +157,7 @@ h3 {
   justify-content: center;
   gap: 2px;
   text-decoration: none;
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 500;
   color: var(--muted);
 }
@@ -185,20 +185,17 @@ main {
 }
 
 .footer {
-  background: var(--surface-2);
-  border-top: 1px solid var(--line);
   color: var(--muted);
-  font-size: 14px;
+  font-size: 0.875rem;
 }
 
 .footer-inner {
-  max-width: 760px;
+  width: calc(100% - 2 * var(--gutter));
+  max-width: calc(760px - 2 * var(--gutter));
   margin: 0 auto;
-  padding: var(--space-4) var(--gutter) var(--space-6);
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: flex-start;
+  padding: var(--space-4) 0;
+  border-top: 1px solid var(--line-strong);
+  display: grid;
   gap: var(--space-3) var(--space-6);
 }
 
@@ -206,46 +203,71 @@ main {
   margin: 0;
 }
 
-.footer .footer-title {
+.footer-title,
+.footer-name {
   color: var(--ink);
   font-weight: 600;
 }
 
-.footer-logos {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
+.footer-name {
+  font: 700 1.375rem/1.15 var(--font-display);
+}
+
+.footer-title {
+  font-size: 0.875rem;
+  margin-bottom: 4px;
+}
+
+.footer-name + p {
+  margin-top: 4px;
+}
+
+.footer .footer-stats {
   margin-top: var(--space-2);
+  font-size: 0.8125rem;
 }
 
-.footer-logos a {
-  display: grid;
-  place-items: center;
-  height: 48px;
-  padding-inline: var(--space-3);
-  border: 1px solid var(--line-strong);
-  border-radius: 8px;
-  background: #fff; /* The federation artwork uses dark lettering. */
-}
-
-.footer-logos img {
-  display: block;
-  object-fit: contain;
-}
-
-.footer-code {
-  display: inline-flex;
+.footer-link {
+  display: flex;
   align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
   min-height: 44px;
+  color: var(--ink);
+  text-decoration: none;
   text-underline-offset: 3px;
 }
 
+.footer-link img {
+  display: block;
+  flex: none;
+  object-fit: contain;
+}
+
+.footer-link .footer-mark-dark,
+[data-theme="dark"] .footer-link .footer-mark-light {
+  display: none;
+}
+[data-theme="dark"] .footer-link .footer-mark-dark {
+  display: block;
+}
+
+.footer-awbb-light {
+  mix-blend-mode: multiply;
+}
+.footer-awbb-dark {
+  filter: contrast(1.05);
+  mix-blend-mode: screen;
+}
+
+.footer-repository {
+  margin-top: var(--space-2);
+  font-weight: 500;
+}
+
 @media (hover: hover) {
-  .footer-logos a:hover {
-    border-color: var(--accent);
-  }
-  .footer-code:hover {
-    color: var(--accent);
+  .footer-link:hover span {
+    text-decoration: underline;
   }
 }
 
@@ -261,6 +283,9 @@ main {
   }
   awbb-app {
     padding-bottom: 0;
+  }
+  .footer-inner {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 300px);
   }
 }
 
@@ -284,7 +309,7 @@ main {
   border-radius: var(--radius);
   color: var(--muted);
   background: var(--surface-2);
-  font-size: 14px;
+  font-size: 0.875rem;
   font-variant-numeric: tabular-nums;
 }
 .app-notice p {
@@ -335,13 +360,13 @@ main {
 
 .week-navigation {
   width: 100%;
-  max-width: 420px;
-  align-self: center;
-  margin-inline: auto;
   display: grid;
   grid-template-columns: 44px minmax(0, 1fr) 44px;
+  grid-template-areas:
+    "previous dates next"
+    ". current .";
   align-items: center;
-  gap: var(--space-3);
+  column-gap: var(--space-3);
 }
 .week-navigation .button {
   padding: 0;
@@ -353,21 +378,29 @@ main {
 .week-navigation .chevron {
   color: var(--muted);
 }
+.week-previous {
+  grid-area: previous;
+}
+.week-next {
+  grid-area: next;
+}
 .week-previous .chevron {
   transform: rotate(180deg);
 }
 .week-selection {
+  grid-area: dates;
   text-align: center;
-  font: 600 22px/1.1 var(--font-display);
+  font: 600 1.375rem/1.1 var(--font-display);
   font-variant-numeric: tabular-nums;
 }
 .week-current {
+  grid-area: current;
   display: flex;
   justify-content: center;
   align-items: center;
   min-height: 32px;
   color: var(--muted);
-  font: 600 14px/1.2 var(--font);
+  font: 600 0.875rem/1.2 var(--font);
 }
 .week-current .link-button {
   min-height: 32px;
@@ -385,7 +418,7 @@ main {
 .series-head h1 {
   font-family: var(--font-display);
   font-weight: 700;
-  font-size: 30px;
+  font-size: 1.875rem;
   line-height: 1.05;
   letter-spacing: 0.005em;
 }
@@ -394,7 +427,7 @@ main {
   padding: 8px 0 4px;
 }
 .intro h1 {
-  font-size: 36px;
+  font-size: 2.25rem;
 }
 .intro p {
   margin: 8px 0 0;
@@ -404,7 +437,7 @@ main {
 
 .eyebrow {
   margin: 0 0 4px;
-  font-size: 14px;
+  font-size: 0.875rem;
   color: var(--muted);
 }
 .eyebrow a {
@@ -433,7 +466,7 @@ main {
 }
 .club-head p {
   margin: 4px 0 0;
-  font-size: 15px;
+  font-size: 0.9375rem;
 }
 
 .club-head > .favourite-toggle {
@@ -442,7 +475,7 @@ main {
 
 .link-quiet {
   color: var(--muted);
-  font-size: 15px;
+  font-size: 0.9375rem;
   text-underline-offset: 3px;
 }
 @media (hover: hover) {
@@ -500,7 +533,7 @@ main {
   background: var(--surface);
   color: var(--ink);
   font-weight: 600;
-  font-size: 15px;
+  font-size: 0.9375rem;
   text-decoration: none;
   cursor: pointer;
   transition: background-color 0.12s, border-color 0.12s;
@@ -603,7 +636,7 @@ main {
   background: none;
   cursor: pointer;
   font-weight: 600;
-  font-size: 16px;
+  font-size: 1rem;
   color: var(--muted);
   border-bottom: 3px solid transparent;
   margin-bottom: -1px;
@@ -622,7 +655,7 @@ main {
   border-bottom-color: var(--accent);
 }
 .segmented .count {
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 500;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
@@ -648,7 +681,7 @@ main {
   border-radius: 999px;
   border: 1px solid var(--line-strong);
   background: var(--surface);
-  font-size: 15px;
+  font-size: 0.9375rem;
   font-weight: 500;
   cursor: pointer;
   white-space: nowrap;
@@ -761,7 +794,7 @@ main {
   width: auto;
   min-width: 44px;
   padding-inline: 3px;
-  font-size: 14px;
+  font-size: 0.875rem;
   font-weight: 600;
 }
 .view-switcher .has-label > span {
@@ -838,7 +871,7 @@ main {
   outline: 0;
   background: none;
   font: inherit;
-  font-size: 16px; /* prevents iOS zoom */
+  font-size: max(16px, 1rem); /* prevents iOS zoom */
   color: var(--ink);
 }
 .search input::placeholder {
@@ -894,7 +927,7 @@ a.row:active {
   overflow-wrap: anywhere;
 }
 .row-sub {
-  font-size: 14px;
+  font-size: 0.875rem;
   color: var(--muted);
   overflow-wrap: anywhere;
 }
@@ -981,7 +1014,7 @@ a.row:active {
 }
 .group-title {
   font-family: var(--font-display);
-  font-size: 19px;
+  font-size: 1.1875rem;
   font-weight: 600;
   display: flex;
   align-items: baseline;
@@ -990,7 +1023,7 @@ a.row:active {
 }
 .group-count {
   font-family: var(--font);
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 500;
   color: var(--muted);
 }
@@ -1008,7 +1041,7 @@ a.row:active {
   gap: 8px;
 }
 .day-heading {
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -1086,13 +1119,13 @@ a.row:active {
 
 .game-time {
   font-weight: 600;
-  font-size: 15px;
+  font-size: 0.9375rem;
   font-variant-numeric: tabular-nums;
   padding-top: 1px;
 }
 .game-final {
   color: var(--muted);
-  font-size: 13px;
+  font-size: 0.8125rem;
 }
 
 .game-teams {
@@ -1136,7 +1169,7 @@ a.row:active {
   flex: 1;
   min-width: 0;
   overflow-wrap: anywhere;
-  font-size: 16px;
+  font-size: 1rem;
 }
 .team-line.is-ours .team-name {
   font-weight: 600;
@@ -1168,7 +1201,7 @@ a.row:active {
   text-align: right;
   font-family: var(--font-display);
   font-weight: 600;
-  font-size: 21px;
+  font-size: 1.3125rem;
   line-height: 1;
   font-variant-numeric: tabular-nums;
   color: var(--muted);
@@ -1187,7 +1220,7 @@ a.row:active {
 }
 
 .game-meta {
-  font-size: 13.5px;
+  font-size: 0.84375rem;
   color: var(--muted);
   margin-top: 2px;
   padding-left: 31px;
@@ -1209,7 +1242,7 @@ a.row:active {
   width: 26px;
   height: 26px;
   border-radius: 7px;
-  font-size: 14px;
+  font-size: 0.875rem;
   font-weight: 700;
 }
 .result-win {
@@ -1223,7 +1256,7 @@ a.row:active {
 .score-outcome {
   display: inline-block;
   flex: none;
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 600;
   line-height: 1.25;
   color: var(--muted);
@@ -1237,7 +1270,7 @@ a.row:active {
 
 .tag {
   display: inline-block;
-  font-size: 11.5px;
+  font-size: 0.71875rem;
   font-weight: 600;
   letter-spacing: 0.02em;
   padding: 2px 6px;
@@ -1284,7 +1317,7 @@ a.row:active {
   margin-inline-end: auto;
   padding-inline: var(--space-2);
   border-radius: var(--space-2);
-  font-size: 14px;
+  font-size: 0.875rem;
   overflow-wrap: anywhere;
 }
 .club-filter-team-link .chevron {
@@ -1323,13 +1356,13 @@ a.row:active {
   font-variant-numeric: tabular-nums;
 }
 .team-fixture-time {
-  font-size: 15px;
+  font-size: 0.9375rem;
   font-weight: 600;
 }
 .team-game-date,
 .team-game-meta {
   color: var(--muted);
-  font-size: 13px;
+  font-size: 0.8125rem;
 }
 .team-game-date {
   font-variant-numeric: tabular-nums;
@@ -1362,7 +1395,7 @@ a.row:active {
   justify-items: end;
   gap: 5px;
   font-family: var(--font-display);
-  font-size: 20px;
+  font-size: 1.25rem;
   font-variant-numeric: tabular-nums;
   font-weight: 600;
   white-space: nowrap;
@@ -1388,7 +1421,7 @@ a.row:active {
 }
 :is(.standings, .stats-table) {
   width: 100%;
-  min-width: 440px;
+  min-width: max(440px, 27.5rem);
   border-collapse: collapse;
   font-variant-numeric: tabular-nums;
   table-layout: fixed;
@@ -1405,7 +1438,7 @@ a.row:active {
 }
 :is(.standings, .stats-table) thead th {
   height: 45px;
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -1418,7 +1451,7 @@ a.row:active {
   padding: 6px 4px;
   height: 52px;
   text-align: right;
-  font-size: 15px;
+  font-size: 0.9375rem;
 }
 :is(.standings, .stats-table) tbody tr + tr :is(td, th) {
   border-top: 1px solid var(--line);
@@ -1429,7 +1462,7 @@ a.row:active {
 }
 }
 :is(.standings, .stats-table) .c-pos {
-  width: 34px;
+  width: 2.125rem;
   text-align: center;
   color: var(--muted);
   font-weight: 600;
@@ -1440,18 +1473,18 @@ a.row:active {
   text-align: left;
 }
 .standings .c-num {
-  width: 30px;
+  width: 1.875rem;
 }
 .standings .c-pts {
-  width: 44px;
+  width: 2.75rem;
   font-weight: 700;
   padding-right: 12px;
 }
 .standings .c-num.c-diff {
-  width: 48px;
+  width: 3rem;
 }
 .standings .c-form {
-  width: 104px;
+  width: 6.5rem;
 }
 .standings-view {
   display: grid;
@@ -1537,7 +1570,7 @@ a.row:active {
   justify-content: space-between;
   gap: var(--space-2);
   margin: 0 0 var(--space-2);
-  font-size: 15px;
+  font-size: 0.9375rem;
 }
 .achievement h4 svg {
   flex: none;
@@ -1561,11 +1594,11 @@ a.row:active {
 .stats-table .c-team {
   overflow-wrap: anywhere;
 }
-.stats-table th:nth-child(3) { width: 30px; }
-.stats-table th:nth-child(4) { width: 59px; }
-.stats-table th:nth-child(5) { width: 79px; }
-.stats-table th:nth-child(6) { width: 57px; }
-.stats-table th:nth-child(7) { width: 61px; }
+.stats-table th:nth-child(3) { width: 1.875rem; }
+.stats-table th:nth-child(4) { width: 3.6875rem; }
+.stats-table th:nth-child(5) { width: 4.9375rem; }
+.stats-table th:nth-child(6) { width: 3.5625rem; }
+.stats-table th:nth-child(7) { width: 3.8125rem; }
 .stats-forfeit {
   display: block;
   padding-inline-start: 30px;
@@ -1608,7 +1641,7 @@ a.row:active {
 }
 .stat-help h3 {
   font-family: var(--font-display);
-  font-size: 22px;
+  font-size: 1.375rem;
 }
 .stat-help p {
   margin: var(--space-2) 0 var(--space-4);
@@ -1629,7 +1662,7 @@ a.row:active {
   border-block-end: 1px solid var(--line);
 }
 .favourite-editor h2 {
-  font: 700 26px/1.1 var(--font-display);
+  font: 700 1.625rem/1.1 var(--font-display);
 }
 .favourite-editor p {
   margin: 4px 0 0;
@@ -1653,7 +1686,7 @@ a.row:active {
   padding: 0 var(--space-3);
   background: var(--surface);
   color: var(--ink);
-  font: 400 16px var(--font);
+  font: 400 1rem var(--font);
 }
 .favourite-games-option {
   display: flex;
@@ -1669,7 +1702,7 @@ a.row:active {
 .favourite-games-option small {
   display: block;
   font-weight: 400;
-  font-size: 14px;
+  font-size: 0.875rem;
 }
 .favourite-games-option input {
   appearance: none;
@@ -1736,7 +1769,7 @@ a.row:active {
 .competition-dialog-head h2 {
   margin: 0;
   font-family: var(--font-display);
-  font-size: 24px;
+  font-size: 1.5rem;
 }
 .competition-dialog-head p {
   margin: 0;
@@ -1878,7 +1911,7 @@ a.row:active {
   min-width: 15px;
   min-height: 18px;
   border-radius: 4px;
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 700;
 }
 .form-W {
@@ -1920,7 +1953,7 @@ a.row:active {
 }
 .calendar-body h2 {
   font-family: var(--font-display);
-  font-size: 21px;
+  font-size: 1.3125rem;
   font-weight: 700;
 }
 .calendar-body p {
@@ -1974,7 +2007,7 @@ a.row:active {
 }
 .calendar-options p {
   margin: 0 0 4px 32px;
-  font-size: 13.5px;
+  font-size: 0.84375rem;
   line-height: 1.35;
   color: var(--muted);
 }
@@ -2004,20 +2037,49 @@ a.row:active {
 }
 .loading-progress {
   display: grid;
-  justify-items: start;
-  gap: var(--space-2);
-  margin-block: var(--space-3);
-  padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--surface);
+  gap: 6px;
+  padding: var(--space-2) 0;
   color: var(--muted);
+  font-size: 0.875rem;
+}
+.loading-progress-label {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
   font-variant-numeric: tabular-nums;
 }
-.loading-progress progress {
-  width: min(100%, 16rem);
-  height: 8px;
-  accent-color: var(--accent);
+.loading-progress-label > :last-child {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.loading-progress-label > :only-child {
+  flex-shrink: 1;
+  white-space: normal;
+}
+.loading-track {
+  height: 4px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--line);
+}
+.loading-fill {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+}
+.loading-track[data-indeterminate] .loading-fill {
+  width: 25%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .loading-fill {
+    transition: width 0.18s ease-out;
+  }
+  .loading-track[data-indeterminate] .loading-fill {
+    animation: loading-schedules 1.4s ease-in-out infinite alternate;
+  }
+}
+@keyframes loading-schedules {
+  to { transform: translateX(300%); }
 }
 .favourites-empty {
   gap: var(--space-4);
@@ -2038,7 +2100,7 @@ a.row:active {
 .favourites-empty h2 {
   margin: 0 0 var(--space-2);
   color: var(--ink);
-  font: 700 26px/1.1 var(--font-display);
+  font: 700 1.625rem/1.1 var(--font-display);
 }
 .favourites-empty p {
   max-width: 29ch;
@@ -2176,7 +2238,7 @@ club-logo {
 }
 .board-role {
   color: var(--muted);
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 600;
   letter-spacing: 0.05em;
   text-transform: uppercase;
@@ -2188,7 +2250,7 @@ club-logo {
   min-width: 0;
 }
 .board-team {
-  font-size: 18px;
+  font-size: 1.125rem;
   font-weight: 600;
   line-height: 1.25;
   text-decoration: none;
@@ -2202,7 +2264,7 @@ club-logo {
 }
 }
 .board-club {
-  font-size: 13.5px;
+  font-size: 0.84375rem;
   color: var(--muted);
   text-decoration: none;
 }
@@ -2214,7 +2276,7 @@ club-logo {
   margin-top: 3px;
 }
 .board-standing {
-  font-size: 13.5px;
+  font-size: 0.84375rem;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
   line-height: 1.3;
@@ -2237,7 +2299,7 @@ club-logo {
 }
 .board-score {
   font-family: var(--font-display);
-  font-size: 36px;
+  font-size: 2.25rem;
   font-weight: 700;
   line-height: 1;
   font-variant-numeric: tabular-nums;
@@ -2264,7 +2326,7 @@ club-logo {
   overflow-wrap: anywhere;
 }
 .opponent-table thead th {
-  font-size: 13px;
+  font-size: 0.8125rem;
   background: var(--surface-2);
 }
 .opponent-table thead th:first-child {
@@ -2312,7 +2374,7 @@ club-logo {
 .opponent-table tfoot th span {
   display: block;
   color: var(--muted);
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 400;
 }
 .opponent-table tfoot {
@@ -2367,7 +2429,7 @@ club-logo {
   padding: 4px var(--space-3);
   border-top: 1px solid var(--line);
   color: var(--muted);
-  font-size: 13px;
+  font-size: 0.8125rem;
 }
 .venue-map-touch-hint {
   display: none;
@@ -2383,7 +2445,7 @@ club-logo {
   border-top: 1px solid var(--line);
 }
 .fact dt {
-  font-size: 12.5px;
+  font-size: 0.78125rem;
   font-weight: 600;
   letter-spacing: 0.05em;
   text-transform: uppercase;
@@ -2443,7 +2505,7 @@ club-logo {
   gap: 3px;
   margin: 0;
   color: var(--muted);
-  font-size: 13px;
+  font-size: 0.8125rem;
 }
 .kit-orb {
   display: flex;
@@ -2522,6 +2584,8 @@ club-logo {
   inset-block-start: calc(100% + var(--space-2));
   inset-inline-end: 0;
   width: 216px;
+  max-block-size: calc(100dvh - 68px - env(safe-area-inset-top));
+  overflow: auto;
   padding: var(--space-3);
   background: var(--surface);
   border: 1px solid var(--line-strong);
@@ -2538,7 +2602,7 @@ club-logo {
   margin-bottom: 4px;
   padding: 0;
   color: var(--muted);
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 600;
 }
 .settings-panel button {
@@ -2546,7 +2610,7 @@ club-logo {
   border: 0;
   border-radius: var(--space-2);
   background: transparent;
-  font-size: 14px;
+  font-size: 0.875rem;
   cursor: pointer;
 }
 .settings-panel button:focus-visible {
@@ -2572,9 +2636,34 @@ club-logo {
   padding-inline: var(--space-2);
   text-align: start;
 }
+.settings-panel .settings-theme {
+  border-bottom: 1px solid var(--line);
+  margin-bottom: var(--space-2);
+  padding-bottom: var(--space-2);
+}
+.text-size-controls {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  gap: 4px;
+}
+.settings-panel .text-size-controls button {
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+}
+.settings-panel .text-size-controls button[aria-disabled="true"] {
+  color: var(--muted);
+  cursor: default;
+}
+.text-size-reset {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
 @media (hover: hover) {
   .search-button:not(.is-active):hover,
   .settings-trigger:hover,
+  .settings-panel .text-size-controls button[aria-disabled="false"]:hover,
   .settings-panel button[aria-pressed="false"]:hover {
     color: var(--ink);
     background: var(--hover);
@@ -2599,7 +2688,7 @@ club-logo {
   background: none;
   padding: 8px 2px;
   color: var(--muted);
-  font-size: 15px;
+  font-size: 0.9375rem;
   text-decoration: underline;
   text-underline-offset: 3px;
   cursor: pointer;

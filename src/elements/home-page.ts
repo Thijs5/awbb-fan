@@ -162,9 +162,7 @@ export class HomePage extends AppElement {
       <h2 class="group-title" id="favourite-games">${t("games")}</h2>
       ${gamesEnabled ? weekNavigation(start, current, (week) => setParam("week", week === current ? null : week)) : nothing}
       ${loading ? loadingProgress(
-        preparing ? t("preparingFavouriteSchedules") : t("loadingFavouriteSchedules", {
-          done: String(settled), total: String(schedules.length),
-        }),
+        t(preparing ? "preparingFavouriteSchedules" : "loadingFavouriteSchedules"),
         preparing ? undefined : { done: settled, total: schedules.length },
       ) : nothing}
       ${stale ? savedDataNotice(navigator.onLine) : nothing}
@@ -190,7 +188,9 @@ export class HomePage extends AppElement {
   private clubShortcuts(ids: Id[], directory: Loadable<Club[]>, clubs: ReadonlyMap<Id, Club>) {
     return html`<section class="group" aria-labelledby="favourite-clubs">
       <h2 class="group-title" id="favourite-clubs">${t("clubs")}</h2>
-      ${directory.state === "loading" ? loadingProgress(t("loadingFavouriteClubs")) : awaitData(directory, () => nothing)}
+      ${directory.state === "loading"
+        ? html`<div class="muted small" role="status">${t("loadingFavouriteClubs")}</div>`
+        : awaitData(directory, () => nothing)}
       ${directory.state !== "loading" ? html`<ul class="list" data-testid="fav-list">
         ${repeat(ids, (id) => id, (id) => {
           const club = clubs.get(id);

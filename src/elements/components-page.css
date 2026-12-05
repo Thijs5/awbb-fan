@@ -37,7 +37,7 @@ components-page {
 
 .component-swatches code {
   color: var(--muted);
-  font-size: 13px;
+  font-size: 0.8125rem;
 }
 
 .component-inline {

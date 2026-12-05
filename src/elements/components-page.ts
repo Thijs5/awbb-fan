@@ -187,7 +187,7 @@ export class ComponentsPage extends AppElement {
         ${savedDataNotice(true)}
         ${awaitData({ state: "loading" }, () => "")}
         ${loadingProgress(t("preparingFavouriteSchedules"))}
-        ${loadingProgress(t("loadingFavouriteSchedules", { done: "2", total: "3" }), { done: 2, total: 3 })}
+        ${loadingProgress(t("loadingFavouriteSchedules"), { done: 2, total: 3 })}
         ${emptyState(t("noClubs"))}
         ${awaitData({ state: "error", notFound: true, retry: () => {} }, () => "")}
         ${awaitData(

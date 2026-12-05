@@ -1,4 +1,4 @@
-import type { ClubDetail, Game } from "../shared/types";
+import type { ClubDetail, Game, TeamDetail } from "../shared/types";
 import { CLUB, SERIES, TEAM, chooseLanguage, expect, isDesktop, shot, test } from "./helpers";
 
 const AUDERGHEM = 1282;
@@ -385,7 +385,7 @@ test.describe("weekly favourite games", () => {
       await shot(page, info, "63b-hover-show-current-week", { fullPage: false });
       await page.getByRole("heading", { level: 1 }).hover();
     }
-    await navigation.getByRole("button", { name: "Vorige week" }).press("Tab");
+    await navigation.getByRole("button", { name: "Volgende week" }).press("Tab");
     await expect(currentWeek).toBeFocused();
     await shot(page, info, "63c-focus-show-current-week", { fullPage: false });
     await page.keyboard.press("Enter");
@@ -396,6 +396,37 @@ test.describe("weekly favourite games", () => {
     await expect(page).toHaveURL("/?week=2026-12-28");
     await chooseLanguage(page, "EN");
     await expect(page.getByRole("button", { name: "Show the current week" })).toBeInViewport({ ratio: 1 });
+  });
+
+  test("the week arrows align with the date and the empty schedule edges", async ({ page, request }, info) => {
+    const clubPath = `/api/clubs/${CLUB}`;
+    const teamPath = `/api/teams/${TEAM}`;
+    const [club, team] = await Promise.all([
+      request.get(clubPath).then((response) => response.json() as Promise<ClubDetail>),
+      request.get(teamPath).then((response) => response.json() as Promise<TeamDetail>),
+    ]);
+    await page.route(`**${clubPath}`, (route) => route.fulfill({ json: { ...club, games: [] } }));
+    await page.route(`**${teamPath}`, (route) => route.fulfill({ json: { ...team, games: [] } }));
+    await page.goto("/?theme=dark");
+    await chooseLanguage(page, "EN");
+    const games = page.getByRole("region", { name: "Games", exact: true });
+    const empty = games.getByText("No favourite games this week.");
+    await expect(empty).toBeVisible();
+    const previous = games.getByRole("button", { name: "Previous week" });
+    const next = games.getByRole("button", { name: "Next week" });
+    const date = games.getByRole("status");
+    const [left, right, range, card] = await Promise.all([
+      previous.boundingBox(), next.boundingBox(), date.boundingBox(), empty.boundingBox(),
+    ]);
+    expect(left!.x).toBeCloseTo(card!.x, 0);
+    expect(right!.x + right!.width).toBeCloseTo(card!.x + card!.width, 0);
+    expect(left!.y).toBeCloseTo(right!.y, 0);
+    expect(left!.y + left!.height / 2).toBeCloseTo(range!.y + range!.height / 2, 0);
+    await shot(page, info, "week-navigation-empty-dark", { fullPage: false });
+    if (isDesktop(info)) {
+      await next.hover();
+      await shot(page, info, "week-navigation-empty-hover", { fullPage: false });
+    }
   });
 
   test("keeps games from available favourites visible while a failed schedule can be retried", async ({ page }) => {

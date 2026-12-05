@@ -62,9 +62,20 @@ inside the viewport. Update the implementation and recapture any state that
 fails this review.
 
 The shared footer identifies BBS as unofficial and labels the federation sites
-as data sources. Use the marks from the [AWBB](https://www.awbb.be/) and
-[Basketbal Vlaanderen](https://www.basketbal.vlaanderen/) homepages. The app
-ships the resized images in its offline shell.
+as data sources. Use the [standard AWBB mark](https://www.awbb.be/wp-content/uploads/2025/04/2425modifstatutaires250329.pdf#page=1)
+and the [Basketbal Vlaanderen mark](https://www.basketbal.vlaanderen/). The app
+lists the federations as named links with small marks adapted to the current
+theme. A separate source-code row uses the
+[GitHub mark](https://brand.github.com/foundations/logo). The app ships the
+resized images in its offline shell.
+
+The week switcher shares the schedule's full width. Its arrows align with the
+date range, and its status or current-week shortcut sits below that row.
+
+Settings can change the root text size from 90% to 130%. Use relative font
+sizes so headings, controls and data respond to that preference, and retain
+minimum touch targets and room for scores and long names. Save the choice on
+the current device and keep it when visiting a shared link.
 
 Moving focus to the main landmark supports skip navigation and route changes.
 The landmark itself has no outline. Interactive controls keep a visible
