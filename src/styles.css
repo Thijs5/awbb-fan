@@ -228,9 +228,9 @@ main {
 }
 
 .footer-link {
-  display: flex;
+  display: grid;
+  grid-template-columns: 79px minmax(0, 1fr);
   align-items: center;
-  justify-content: space-between;
   gap: var(--space-3);
   min-height: 44px;
   color: var(--ink);
@@ -238,9 +238,14 @@ main {
   text-underline-offset: 3px;
 }
 
+.footer-link span {
+  grid-area: 1 / 2;
+}
+
 .footer-link img {
   display: block;
-  flex: none;
+  grid-area: 1 / 1;
+  justify-self: end;
   object-fit: contain;
 }
 
@@ -261,7 +266,7 @@ main {
 }
 
 .footer-repository {
-  margin-top: var(--space-2);
+  margin-top: var(--space-3);
   font-weight: 500;
 }
 
@@ -286,6 +291,11 @@ main {
   }
   .footer-inner {
     grid-template-columns: minmax(0, 1fr) minmax(0, 300px);
+  }
+  .footer-link {
+    inline-size: fit-content;
+    max-inline-size: 100%;
+    padding-inline-end: var(--space-2);
   }
 }
 

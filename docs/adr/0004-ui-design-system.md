@@ -65,7 +65,8 @@ The shared footer identifies BBS as unofficial and labels the federation sites
 as data sources. Use the [standard AWBB mark](https://www.awbb.be/wp-content/uploads/2025/04/2425modifstatutaires250329.pdf#page=1)
 and the [Basketbal Vlaanderen mark](https://www.basketbal.vlaanderen/). The app
 lists the federations as named links with small marks adapted to the current
-theme. A separate source-code row uses the
+theme. Marks sit beside their labels, with whitespace between link groups.
+A separate source-code row uses the
 [GitHub mark](https://brand.github.com/foundations/logo). The app ships the
 resized images in its offline shell.
 

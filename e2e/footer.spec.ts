@@ -22,7 +22,11 @@ test("the shared footer identifies BBS as unofficial and links to its sources an
   await shot(page, info, "footer-federations", { fullPage: false });
   for (const link of [awbb, vbl, github]) {
     await expect(link).toHaveCSS("border-top-width", "0px");
-    expect(await link.locator("img:visible").evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
+    const mark = link.locator("img:visible");
+    expect(await mark.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
+    const [image, label, row] = await Promise.all([mark.boundingBox(), link.locator("span").boundingBox(), link.boundingBox()]);
+    expect(label!.x - (image!.x + image!.width)).toBeCloseTo(12, 0);
+    expect(row!.height).toBeGreaterThanOrEqual(44);
   }
   if (isDesktop(info)) {
     await github.hover();
