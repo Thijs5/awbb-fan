@@ -22,7 +22,7 @@
   --ball-lines: #7a2c0b;
   --hover: rgba(23, 24, 27, 0.055);
   --press: rgba(23, 24, 27, 0.08);
-  --focus: #1f5fbf;
+  --focus: var(--accent);
   --shadow: 0 1px 0 rgba(23, 24, 27, 0.04), 0 1px 3px rgba(23, 24, 27, 0.06);
 
   --font: "Barlow", system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -59,7 +59,6 @@
   --ball-lines: #5a230b;
   --hover: rgba(255, 255, 255, 0.045);
   --press: rgba(255, 255, 255, 0.08);
-  --focus: #79a8ff;
   --shadow: none;
   color-scheme: dark;
 }

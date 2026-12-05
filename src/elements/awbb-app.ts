@@ -143,7 +143,26 @@ export class AwbbApp extends AppElement {
         </div>` : nothing}
         ${el}
       </main>
-      <footer class="footer"><p>${t("footer")}${analyticsConfigured() ? ` ${t("footerStats")}` : ""}</p></footer>
+      <footer class="footer">
+        <div class="footer-inner">
+          <div class="footer-about">
+            <p class="footer-title">${t("footer")}</p>
+            ${analyticsConfigured() ? html`<p>${t("footerStats")}</p>` : nothing}
+            <a class="footer-code" href="https://github.com/Thijs5/awbb-fan">GitHub</a>
+          </div>
+          <div class="footer-sources">
+            <p class="footer-title">${t("footerSources")}</p>
+            <div class="footer-logos">
+              <a href="https://www.awbb.be/">
+                <img src=${appPath("/brand/awbb.webp")} alt="AWBB" width="58" height="36" loading="lazy" />
+              </a>
+              <a href="https://www.basketbal.vlaanderen/">
+                <img src=${appPath("/brand/basketbal-vlaanderen.webp")} alt="Basketbal Vlaanderen" width="112" height="30" loading="lazy" />
+              </a>
+            </div>
+          </div>
+        </div>
+      </footer>
       <nav class="tabbar" aria-label="Navigation">${nav.map((n) => navLink(n, true))}</nav>
     `;
   }

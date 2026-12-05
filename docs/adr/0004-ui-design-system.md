@@ -61,6 +61,15 @@ with their neighbours, that translated labels fit, and that open panels stay
 inside the viewport. Update the implementation and recapture any state that
 fails this review.
 
+The shared footer identifies BBS as unofficial and labels the federation sites
+as data sources. Use the marks from the [AWBB](https://www.awbb.be/) and
+[Basketbal Vlaanderen](https://www.basketbal.vlaanderen/) homepages. The app
+ships the resized images in its offline shell.
+
+Moving focus to the main landmark supports skip navigation and route changes.
+The landmark itself has no outline. Interactive controls keep a visible
+keyboard-focus ring in the theme accent colour.
+
 ## Where to look
 
 | UI | Source |

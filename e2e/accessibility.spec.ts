@@ -10,6 +10,7 @@ test("skip navigation and keep search focus while the directory updates", async 
   await page.keyboard.press("Enter");
   const main = page.getByRole("main");
   await expect(main).toBeFocused();
+  await expect(main).toHaveCSS("outline-style", "none");
   await page.keyboard.press("Tab");
   const search = page.getByRole("searchbox");
   await expect(search).toBeFocused();
@@ -20,6 +21,26 @@ test("skip navigation and keep search focus while the directory updates", async 
   await expect(main).toBeFocused();
   await page.goBack();
   await expect(main).toBeFocused();
+});
+
+test("keyboard route changes focus the page without outlining the whole page", async ({ page }, info) => {
+  await page.goto("/components");
+  const nav = page.locator(isDesktop(info) ? ".topnav" : ".tabbar");
+  const home = nav.getByRole("link", { name: "Favoris", exact: true });
+  await home.press("Enter");
+  const main = page.getByRole("main");
+  await expect(page).toHaveURL("/");
+  await expect(main).toBeFocused();
+  await expect(main).toHaveCSS("outline-style", "none");
+  await shot(page, info, "route-focus-without-border", { fullPage: false });
+  await page.keyboard.press("Tab");
+  const add = main.getByRole("link", { name: "Ajouter mon premier favori" });
+  await expect(add).toBeFocused();
+  await expect(add).toHaveCSS("outline-style", "solid");
+  if (isDesktop(info)) {
+    await home.hover();
+    await shot(page, info, "route-navigation-hover", { fullPage: false });
+  }
 });
 
 test("keyboard users can move between tabs and activate the intended panel", async ({ page }, info) => {
