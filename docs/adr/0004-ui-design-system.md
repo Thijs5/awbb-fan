@@ -73,7 +73,7 @@ resized images in its offline shell.
 The week switcher shares the schedule's full width. Its arrows align with the
 date range, and its status or current-week shortcut sits below that row.
 
-Settings can change the root text size from 90% to 130%. Use relative font
+Settings can change the root text size from 80% to 130%. Use relative font
 sizes so headings, controls and data respond to that preference, and retain
 minimum touch targets and room for scores and long names. Save the choice on
 the current device and keep it when visiting a shared link.

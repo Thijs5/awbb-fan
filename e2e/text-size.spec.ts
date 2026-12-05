@@ -14,11 +14,21 @@ test("settings change the text size, keep it across pages, and can reset it", as
 
   await smaller.press("Enter");
   await expect(control.getByRole("status")).toHaveText("90%");
-  await expect(smaller).toBeDisabled();
   await expect(teamName).toHaveCSS("font-size", "14.4px");
+  await smaller.press("Enter");
+  await expect(control.getByRole("status")).toHaveText("80%");
+  await expect(smaller).toBeDisabled();
+  await expect(teamName).toHaveCSS("font-size", "12.8px");
   await shot(page, info, "text-size-small", { fullPage: false });
 
-  for (const size of [100, 110, 120, 130]) {
+  await page.reload();
+  await expect(teamName).toHaveCSS("font-size", "12.8px");
+  await shot(page, info, "text-size-small-favourites", { fullPage: false });
+  await trigger.click();
+  await expect(control.getByRole("status")).toHaveText("80%");
+  await expect(smaller).toBeDisabled();
+
+  for (const size of [90, 100, 110, 120, 130]) {
     await larger.press("Enter");
     await expect(control.getByRole("status")).toHaveText(`${size}%`);
   }

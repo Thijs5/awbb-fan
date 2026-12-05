@@ -3,7 +3,7 @@ import { Store } from "./store";
 
 const key = storageKey("textSize");
 export const defaultTextSize = 100;
-export const minTextSize = 90;
+export const minTextSize = 80;
 export const maxTextSize = 130;
 export const textSizeStep = 10;
 
