@@ -8,8 +8,8 @@ import { defaultFavouriteSettings, t, type FavouriteSettings } from "../store";
 import { filteredTeamLink, teamResultList, teamUpcomingSchedule } from "../team-games";
 import {
   addFavouritesLink, awaitData, chips, clubHeading, clubRowLink, clubRowSubtitle, emptyState, favouriteSettingsControl, favouriteToggle,
-  gameCard, gameList, icons, kit, kitSwatches, linkedRow, loadingProgress, logo, matchupStats, multiChips, offlineNote, rowWithAction,
-  searchField, segmented, shareMatchButton, standingsView, viewSwitcher, weekNavigation,
+  gameCard, gameList, icons, kit, kitSwatches, linkedRow, loadingProgress, logo, matchupStats, multiChips, rowWithAction,
+  savedDataNotice, searchField, segmented, shareMatchButton, standingsView, viewSwitcher, weekNavigation,
 } from "../templates";
 import { AppElement } from "./base";
 import { auderghem, games, runners, seriesId, standings } from "./component-examples";
@@ -183,7 +183,8 @@ export class ComponentsPage extends AppElement {
           .feedName=${`${games[1].home.team} – ${games[1].away.team}`} .description=${t("calendarTextGame")}></calendar-feed>
       `)}
       ${section("states", t("componentStates"), html`
-        ${offlineNote(Date.parse("2026-11-30T09:00:00Z"))}
+        ${savedDataNotice(false, Date.parse("2026-11-30T09:00:00Z"))}
+        ${savedDataNotice(true)}
         ${awaitData({ state: "loading" }, () => "")}
         ${loadingProgress(t("preparingFavouriteSchedules"))}
         ${loadingProgress(t("loadingFavouriteSchedules", { done: "2", total: "3" }), { done: 2, total: 3 })}

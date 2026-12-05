@@ -198,11 +198,15 @@ export function appNotice(text: string, actions?: TemplateResult, detail?: strin
   </div>`;
 }
 
-export function offlineNote(updatedAt?: number) {
+export function savedDataNotice(connected: boolean, updatedAt?: number) {
   const date = updatedAt === undefined ? undefined : new Intl.DateTimeFormat(LOCALES[lang.get()], {
     dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Brussels",
   }).format(updatedAt);
-  return appNotice(date ? t("offlineUpdated", { date }) : t("offline"));
+  return appNotice(
+    t(connected ? "refreshFailed" : "noConnection"),
+    undefined,
+    date ? t("savedDataAsOf", { date }) : t("savedData"),
+  );
 }
 
 export function loadingProgress(label: string, progress?: { done: number; total: number }) {
@@ -224,7 +228,7 @@ export function awaitData<T>(data: Loadable<T>, ready: (d: T) => unknown) {
         : html`<button class="button" @click=${data.retry}>${t("retry")}</button>`}
     </div>`;
   }
-  return html`${data.stale || !navigator.onLine ? offlineNote(data.updatedAt) : nothing}${ready(data.data)}`;
+  return html`${data.stale || !navigator.onLine ? savedDataNotice(navigator.onLine, data.updatedAt) : nothing}${ready(data.data)}`;
 }
 
 // ---------- segmented control & chips ----------

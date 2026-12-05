@@ -1055,15 +1055,15 @@ a.row:active {
 }
 @media (max-width: 599px) {
   :is(.team-line, .team-game-opponent):has(> .game-form) {
-    display: grid;
-    grid-template-columns: 22px minmax(0, 1fr);
-    row-gap: 2px;
-  }
-  .game-form {
-    grid-column: 2;
+    column-gap: 6px;
   }
   .game-form .form {
-    justify-content: flex-start;
+    gap: 2px;
+    flex-wrap: nowrap;
+  }
+  .game-form .form-mark {
+    min-width: 13px;
+    border-radius: 3px;
   }
 }
 .form-note {
@@ -1087,6 +1087,17 @@ a.row:active {
   background: var(--accent);
   margin-left: 7px;
   vertical-align: 2px;
+}
+@media (max-width: 599px) {
+  .team-line.is-ours:has(> .game-form) {
+    position: relative;
+  }
+  .team-line.is-ours:has(> .game-form) .team-name::after {
+    position: absolute;
+    inset-inline-start: 17px;
+    inset-block-start: calc(50% + 6px);
+    margin: 0;
+  }
 }
 .score {
   flex: none;

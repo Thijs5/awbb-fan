@@ -20,8 +20,9 @@ the worker checks for new builds on subsequent online visits.
 The data controller uses the browser Cache API to display the last successful
 response immediately, then refreshes that endpoint in the background. Browser
 HTTP cache directives and the backend's SQLite TTLs still apply. The controller
-marks the saved view with its response date if the device goes offline or the
-refresh fails. The cache is scoped to the app's mount and versioned independently
+explains when the app is showing saved data because the device has no connection
+or a refresh failed. A view with one saved response can show its response date.
+The cache is scoped to the app's mount and versioned independently
 of the shell, so updates preserve offline data as long as the API shape is
 compatible. Data must have been viewed online before it can be used offline.
 

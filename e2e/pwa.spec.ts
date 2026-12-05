@@ -2,12 +2,13 @@ import { createHash } from "node:crypto";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import type { Page } from "@playwright/test";
-import { CLUB, SERIES, expect, isDesktop, shot, test } from "./helpers";
+import { CLUB, SERIES, chooseLanguage, expect, isDesktop, shot, test } from "./helpers";
 
 test.use({ serviceWorkers: "allow", fav: CLUB });
 
 const clubHeading = (page: Page) => page.getByRole("heading", { name: "CRBB The Runners", exact: true });
-const offlineNote = (page: Page) => page.getByText(/^Hors ligne · Dernière mise à jour/);
+const noConnection = (page: Page) => page.getByText("Pas de connexion Internet", { exact: true });
+const failedRefresh = (page: Page) => page.getByText("Impossible d’actualiser les données", { exact: true });
 const shellCacheNames = (page: Page) => page.evaluate(async () => (
   (await caches.keys()).filter((name) => name.startsWith("awbb-fan:/shell-"))
 ));
@@ -32,11 +33,16 @@ test("reopens favourite games and a visited standings page offline", async ({ co
   await context.setOffline(true);
 
   await page.goto("/");
+  const savedGames = page.getByRole("region", { name: "Matchs", exact: true });
+  await expect(savedGames.getByText("Pas de connexion Internet")).toBeVisible();
+  await expect(savedGames.getByText("Les dernières données enregistrées sont affichées.")).toBeVisible();
+  await shot(page, info, "90a-offline-favourites-home", { fullPage: false });
   await page.getByTestId("favourite-club").click();
   await page.getByRole("tab", { name: /Résultats/ }).click();
   await expect(clubHeading(page)).toBeVisible();
   await expect(score).toHaveText(onlineScore);
-  await expect(offlineNote(page)).toBeVisible();
+  await expect(noConnection(page)).toBeVisible();
+  await expect(page.getByText(/^Données enregistrées le/)).toBeVisible();
   await expect(page.locator("main")).toHaveJSProperty("scrollWidth", await page.locator("main").evaluate((el) => el.clientWidth));
   await expect.poll(() => page.evaluate(() => [...document.fonts].some((font) =>
     font.family === "Barlow Condensed" && font.weight === "700" && font.status === "loaded",
@@ -49,7 +55,7 @@ test("reopens favourite games and a visited standings page offline", async ({ co
 
   await page.goto(`/series/${SERIES}`);
   await expect(favouriteRow).toHaveText(standing, { useInnerText: true });
-  await expect(offlineNote(page)).toBeVisible();
+  await expect(noConnection(page)).toBeVisible();
   await shot(page, info, "91-offline-standings", { fullPage: false });
 });
 
@@ -71,6 +77,7 @@ test("shows the cached response before a slower refresh finishes", async ({ page
 
   await page.reload();
   await expect(clubHeading(page)).toBeVisible({ timeout: 3500 });
+  await expect(failedRefresh(page)).toHaveCount(0);
   finishRefresh();
   await expect(page.getByRole("heading", { name: "CRBB The Runners Basket" })).toBeVisible();
 
@@ -78,8 +85,17 @@ test("shows the cached response before a slower refresh finishes", async ({ page
   await page.route(path, (route) => route.fulfill({ status: 503 }));
   await page.reload();
   await expect(page.getByRole("heading", { name: "CRBB The Runners Basket" })).toBeVisible();
-  await expect(offlineNote(page)).toBeVisible();
+  await expect(failedRefresh(page)).toBeVisible();
+  await expect(noConnection(page)).toHaveCount(0);
+  await expect(page.getByText(/^Données enregistrées le/)).toBeVisible();
   await shot(page, info, "92-unavailable-backend", { fullPage: false });
+  if (isDesktop(info)) {
+    await page.getByTestId("game").first().hover();
+    await shot(page, info, "92b-unavailable-backend-hover", { fullPage: false });
+  }
+  await chooseLanguage(page, "NL");
+  await expect(page.getByText("Gegevens vernieuwen lukt niet", { exact: true })).toBeVisible();
+  await shot(page, info, "92c-unavailable-backend-dutch", { fullPage: false });
 });
 
 test("Chromium recognises the app as installable", async ({ context, page, request }) => {
@@ -218,7 +234,7 @@ test("a new deployment replaces the shell and preserves saved data", async ({ co
     await expect(page.locator('meta[name="awbb-build"]')).toHaveAttribute("content", nextVersion);
     await expect(reload).toHaveCount(0);
     await expect(clubHeading(page)).toBeVisible();
-    await expect(offlineNote(page)).toBeVisible();
+    await expect(noConnection(page)).toBeVisible();
   } finally {
     server.closeAllConnections();
     await new Promise<void>((resolve) => server.close(() => resolve()));

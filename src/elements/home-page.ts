@@ -8,7 +8,7 @@ import { addDays, belgianToday, isWeekStart, mondayOf, shortDate, splitGames } f
 import { appPath } from "../paths";
 import { getParam, navigate, setParam, setTitle } from "../router";
 import { clubSettingsKey, favouriteTeamKey, favouriteTeams, favourites, lang, renameFavourites, settingsFor, t, teamSettingsKey, toggleFavourite, toggleTeamFavourite, updateFavouriteSettings, type FavouriteTeam } from "../store";
-import { addFavouritesLink, awaitData, clubRowLink, clubRowSubtitle, favouriteSettingsControl, favouriteToggle, gameList, icons, linkedRow, loadingProgress, logo, offlineNote, rowWithAction, weekNavigation } from "../templates";
+import { addFavouritesLink, awaitData, clubRowLink, clubRowSubtitle, favouriteSettingsControl, favouriteToggle, gameList, icons, linkedRow, loadingProgress, logo, rowWithAction, savedDataNotice, weekNavigation } from "../templates";
 import { UpcomingForm } from "../upcoming-form";
 import { AppElement } from "./base";
 
@@ -167,7 +167,7 @@ export class HomePage extends AppElement {
         }),
         preparing ? undefined : { done: settled, total: schedules.length },
       ) : nothing}
-      ${stale ? offlineNote() : nothing}
+      ${stale ? savedDataNotice(navigator.onLine) : nothing}
       ${failures.length ? html`<div class="state state-error" role="alert">
         <p>${t("favouriteGamesUnavailable")}</p>
         ${retry.length ? html`<button class="button" type="button" @click=${() => retry.forEach((retrySchedule) => retrySchedule())}>${t("retry")}</button>` : nothing}

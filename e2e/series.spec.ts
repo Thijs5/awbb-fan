@@ -52,13 +52,12 @@ test.describe("series page", () => {
     await expect(forms.first().locator(".form-mark")).toHaveCount(5);
     await expect(game.getByTestId("previous-meeting")).toHaveCount(0);
     await expect(game.getByRole("link", { name: /Centre Sportif/ })).toHaveCount(0);
-    const formFits = await game.locator(".team-line").evaluateAll((rows, desktop) => rows.every((row) => {
+    const formFits = await game.locator(".team-line").evaluateAll((rows) => rows.every((row) => {
       const name = row.querySelector(".team-name")!.getBoundingClientRect();
       const form = row.querySelector(".game-form .form")!.getBoundingClientRect();
-      return desktop
-        ? form.left >= name.right && form.top < name.bottom && form.bottom > name.top
-        : form.left === name.left && form.top >= name.bottom && form.right <= name.right;
-    }), isDesktop(info));
+      const bounds = row.getBoundingClientRect();
+      return form.left >= name.right && form.top < name.bottom && form.bottom > name.top && form.right <= bounds.right;
+    }));
     expect(formFits).toBe(true);
     await game.scrollIntoViewIfNeeded();
     await shot(page, info, "25-upcoming-form", { fullPage: false });
