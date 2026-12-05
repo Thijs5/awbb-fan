@@ -68,6 +68,11 @@ export const icons = {
 
 // ---------- headings and directory rows ----------
 
+export function addFavouritesLink(first = false) {
+  return html`<a class=${first ? "button button-primary" : "button button-compact"} href=${appPath("/clubs?add=favourites")}
+    >${icons.plus()} ${t(first ? "addFirstFavourite" : "addFavourites")}</a>`;
+}
+
 export function clubHeading(club: { id: Id | null; logo: string | null; name: string }, title: TemplateResult, details: TemplateResult, action?: TemplateResult) {
   return html`<header class="club-head">
     ${logo(club.id, club.logo, club.name, 64)}
@@ -200,6 +205,13 @@ export function offlineNote(updatedAt?: number) {
   return appNotice(date ? t("offlineUpdated", { date }) : t("offline"));
 }
 
+export function loadingProgress(label: string, progress?: { done: number; total: number }) {
+  return html`<div class="loading-progress" role="status">
+    <span>${label}</span>
+    <progress aria-label=${label} max=${progress?.total ?? 1} value=${progress?.done ?? nothing}></progress>
+  </div>`;
+}
+
 export function awaitData<T>(data: Loadable<T>, ready: (d: T) => unknown) {
   if (data.state === "loading") {
     return html`<div class="state" role="status" aria-live="polite"><span class="spinner" aria-hidden="true"></span><span>${t("loading")}</span></div>`;
@@ -305,7 +317,7 @@ export function weekNavigation(start: string, current: string, onChange: (start:
             const button = event.currentTarget as HTMLButtonElement;
             button.closest(".week-navigation")?.querySelector<HTMLElement>(".week-range")?.focus({ preventScroll: true });
             onChange(current);
-          }}>${t("backToThisWeek")}</button>`}</div>
+          }}>${t("showCurrentWeek")}</button>`}</div>
     </div>
     <button class="button" type="button" aria-label=${t("nextWeek")} title=${t("nextWeek")}
       ?disabled=${!isWeekStart(next)} @click=${() => onChange(next)}>${icons.chevron()}</button>
@@ -409,7 +421,7 @@ export function scoreOutcome(score: number | null, opposingScore: number | null)
 function teamLine(side: Side, other: Side, played: boolean, ours: boolean, form?: Standing["form"]) {
   const won = played && isWinningSide(side, other);
   const name = sideName(side);
-  return html`<div class=${"team-line" + (won ? " is-winner" : "") + (ours ? " is-ours" : "") + (form?.length ? " has-form" : "")}>
+  return html`<div class=${"team-line" + (won ? " is-winner" : "") + (ours ? " is-ours" : "")}>
     ${logo(side.clubId, side.logo, clubDisplayName(side.clubId, side.club || name), 22)}
     <span class="team-name"
       ><a href=${appPath(`/team/${side.teamId}`)} class="team-link">${name}</a>${side.forfeit
@@ -544,10 +556,7 @@ export function formBadges(form: Standing["form"], teamName?: string) {
 
 export function fixtureForm(form?: Standing["form"], teamName?: string) {
   if (!form?.length) return nothing;
-  return html`<span class="game-form">
-    <span class="game-form-wide">${formBadges(form, teamName)}</span>
-    <span class="game-form-narrow">${formBadges(form.slice(-3), teamName)}</span>
-  </span>`;
+  return html`<span class="game-form">${formBadges(form, teamName)}</span>`;
 }
 
 function standingFeatured(row: Standing, focus: Focus) {

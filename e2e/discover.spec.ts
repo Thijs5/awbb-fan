@@ -23,7 +23,7 @@ test.describe("click-through", () => {
     const first = fixtures.getByTestId("game").first();
     await expect(first.getByRole("img", { name: /^Forme récente/ })).toHaveCount(1);
     const form = first.locator(".team-game-opponent").getByRole("img", { name: /^Forme récente/ });
-    await expect(form.locator(".form-mark")).toHaveText(isDesktop(info) ? ["V", "D", "V", "D", "V"] : ["V", "D", "V"]);
+    await expect(form.locator(".form-mark")).toHaveText(["V", "D", "V", "D", "V"]);
     await expect(page.getByTestId("calendar-default")).toHaveAttribute("href", new RegExp(`/ics/team/${OPPONENT_TEAM}\\.ics`));
     await shot(page, info, "41-team-upcoming", { fullPage: false });
     await page.getByRole("button", { name: "Par date" }).click();
@@ -210,7 +210,7 @@ test.describe("match page", () => {
     await expect(h2h.first()).toContainText("57");
     await expect(h2h.first().locator(".team-line.is-winner .team-link")).toHaveText("RBC Éclair B");
     await expect(h2h.first().locator(".score-outcome")).toHaveCount(0);
-    await expect(h2h.last().locator(".team-line.has-form")).toHaveCount(2);
+    await expect(h2h.last().getByRole("img", { name: /^Forme récente/ })).toHaveCount(2);
     await map.scrollIntoViewIfNeeded();
     await expect(map.locator(".leaflet-tile-loaded").first()).toBeVisible();
     await shot(page, info, "45-match-upcoming");

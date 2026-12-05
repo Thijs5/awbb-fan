@@ -10,6 +10,10 @@ const AWBB = "https://www.awbb.be";
 const UA = "BBS-Belgium-Basket-Scores/1.0 (fixture recorder)";
 const CLUB = "BVBL1049"; // Orly Hasselt
 const TEAM = "BVBL1049HSE  1"; // Orly Hasselt HSE A
+const LEUVEN = "BVBL1125";
+const LEUVEN_GAMES = new Set(["BVBL26279160RBHSE21AcA", "BVBL26279170ING1231BCH", "BVBL26279100BLAJ160402"]);
+const LEUVEN_TEAMS = new Set(["BVBL1125G12  1", "BVBL1125G14  1", "BVBL1125J16  1"]);
+const WHEELCHAIR_TOURNAMENT = "BVBL26279160RBHSE21A";
 const PROVINCIAL = "BVBL26279120LIHSE21A"; // 2e Prov. Heren Limburg
 const NATIONAL = "BVBL26279180NAHSE21A"; // Top Division Men 2 A
 const AWBB_NATIONAL = 6340; // AWBB's TDM2 A
@@ -52,11 +56,24 @@ await vbl("pouleByGuid", { pouleguid: PROVINCIAL });
 await vbl("pouleByGuid", { pouleguid: NATIONAL });
 await vbl("OrgMatchesByGuid", { issguid: CLUB });
 await vbl("TeamMatchesByGuid", { teamguid: TEAM });
+await vbl("OrgMatchesByGuid", { issguid: LEUVEN }, (list) => sanitize.games(list.filter((g) => LEUVEN_GAMES.has(g.guid))));
+await vbl("pouleMatchesByGuid", { issguid: WHEELCHAIR_TOURNAMENT }, (list) => sanitize.games(list.filter((g) => LEUVEN_GAMES.has(g.guid))));
 
-// Only the clubs of both series, so the competition index is complete in tests.
-const clubs = new Set([CLUB, ...[...provincial, ...national].flatMap((g) => [clubOf(g.tTGUID), clubOf(g.tUGUID)])]);
+// Keep the club list small so the competition index can finish during setup.
+const clubs = new Set([CLUB, LEUVEN, ...[...provincial, ...national].flatMap((g) => [clubOf(g.tTGUID), clubOf(g.tUGUID)])]);
 await vbl("OrgList", { p: 1 }, (list) => sanitize.OrgList(list.filter((o) => clubs.has(o.guid))));
-for (const club of clubs) await vbl("OrgDetailByGuid", { issguid: club });
+for (const club of clubs) {
+  if (club === LEUVEN) {
+    // Keep the teams used by the weekly view, including one with no recorded fixtures.
+    // The wheelchair team from the September match is absent from VBL's roster.
+    await vbl("OrgDetailByGuid", { issguid: club }, (list) => sanitize.OrgDetailByGuid(list).map((org) => ({
+      ...org,
+      teams: org.teams.filter((team) => LEUVEN_TEAMS.has(team.guid)),
+    })));
+  } else {
+    await vbl("OrgDetailByGuid", { issguid: club });
+  }
+}
 
 // One club logo (the other clubs then show how a missing logo falls back to initials).
 await mkdir("fixtures/img/vbl", { recursive: true });

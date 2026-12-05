@@ -24,6 +24,6 @@ final class ShowClub
         }
         $seasonId = $this->awbb->seasonFrom($request);
         $games = $this->awbb->clubGames($club['id'], $seasonId);
-        return Response::json(['seasonId' => $seasonId, 'club' => $club, 'games' => $this->awbb->withVenues($games)], 120);
+        return Response::json(['seasonId' => $seasonId, 'club' => $club, 'games' => $this->awbb->withVenues($games, geocode: false)], 120);
     }
 }

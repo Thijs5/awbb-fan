@@ -312,6 +312,9 @@ main {
   color: var(--accent);
   font: inherit;
 }
+.week-current .link-button:focus-visible {
+  outline-offset: -1px;
+}
 
 .page-title,
 .intro h1,
@@ -447,6 +450,9 @@ main {
 }
 .button:active {
   background: var(--press);
+}
+.button-compact {
+  padding-inline: var(--space-3);
 }
 .button-primary {
   background: var(--accent);
@@ -1039,36 +1045,25 @@ a.row:active {
   gap: 9px;
   min-height: 24px;
 }
-.team-line.has-form {
+.team-line:has(> .game-form) {
   display: grid;
   grid-template-columns: 22px minmax(0, 1fr) max-content;
 }
-.game-form,
-.game-form-wide {
+.game-form {
   display: flex;
-}
-.game-form-narrow {
-  display: none;
+  flex: none;
 }
 @media (max-width: 599px) {
-  .game-form-wide {
-    display: none;
+  :is(.team-line, .team-game-opponent):has(> .game-form) {
+    display: grid;
+    grid-template-columns: 22px minmax(0, 1fr);
+    row-gap: 2px;
   }
-  .game-form-narrow {
-    display: flex;
-  }
-  .team-line.has-form {
-    column-gap: 6px;
+  .game-form {
+    grid-column: 2;
   }
   .game-form .form {
-    gap: 1px;
-    flex-wrap: nowrap;
-  }
-  .game-form .form-mark {
-    min-width: 12px;
-    min-height: 15px;
-    border-radius: 2px;
-    font-size: 11px;
+    justify-content: flex-start;
   }
 }
 .form-note {
@@ -1275,9 +1270,6 @@ a.row:active {
   min-width: 0;
   flex: 1;
   overflow-wrap: anywhere;
-}
-.team-game-opponent > .game-form {
-  flex: none;
 }
 .team-game-name {
   font-weight: 600;
@@ -1935,6 +1927,23 @@ a.row:active {
 }
 .state-error p {
   color: var(--ink);
+}
+.loading-progress {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
+  margin-block: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.loading-progress progress {
+  width: min(100%, 16rem);
+  height: 8px;
+  accent-color: var(--accent);
 }
 .favourites-empty {
   gap: var(--space-4);

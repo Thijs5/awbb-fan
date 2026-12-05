@@ -64,8 +64,20 @@ test("the component gallery uses interactive examples and the app theme", async 
   await nextWeek.press("Enter");
   await expect(nextWeek).toBeFocused();
   await expect(week.getByText("Aucun match des favoris cette semaine.")).toBeVisible();
-  await week.getByRole("button", { name: "Revenir à cette semaine" }).click();
+  await week.getByRole("button", { name: "Afficher la semaine en cours" }).click();
   await expect(week.getByTestId("game")).toHaveCount(2);
+
+  const recent = gallery.getByRole("region", { name: "Forme récente", exact: true });
+  const longName = recent.getByRole("link", { name: "RBC Auderghem Saint-Julien Seniors A", exact: true });
+  await expect(longName).toBeVisible();
+  const recentForms = recent.getByRole("img", { name: /^Forme récente/ });
+  await expect(recentForms).toHaveCount(2);
+  for (const form of await recentForms.all()) await expect(form.locator(".form-mark")).toHaveCount(5);
+  await recent.screenshot({ ...sectionShot, path: `${shots}/78-component-recent-form.png` });
+  if (isDesktop(info)) {
+    await longName.hover();
+    await recent.screenshot({ ...sectionShot, path: `${shots}/78b-hover-recent-form-team.png` });
+  }
 
   const copy = gallery.getByTestId("copy-link");
   await expect(copy).toHaveCount(3);
@@ -117,7 +129,7 @@ test("the component gallery shows compact and grouped team schedules", async ({ 
   const first = fixtures.getByTestId("game").first();
   await expect(first.getByRole("img", { name: /^Forme récente/ })).toHaveCount(1);
   const form = first.locator(".team-game-opponent").getByRole("img", { name: /^Forme récente/ });
-  await expect(form.locator(".form-mark")).toHaveText(isDesktop(info) ? ["V", "V", "D", "V", "D"] : ["D", "V", "D"]);
+  await expect(form.locator(".form-mark")).toHaveText(["V", "V", "D", "V", "D"]);
   const postponed = fixtures.getByTestId("game").last();
   await expect(postponed.locator(".tag-warn")).toBeVisible();
   await expect(postponed.locator("time")).toHaveCount(1);

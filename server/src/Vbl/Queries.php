@@ -30,6 +30,7 @@ final class Queries
     /** Per request: the cached index and club list are large and read for every game. */
     private ?array $index = null;
     private ?array $orgs = null;
+    private array $details = [];
 
     /** @param \Closure(array): int $gamesTtl cache time of a game list */
     public function __construct(
@@ -69,7 +70,7 @@ final class Queries
 
     public function orgDetail(string $id): array
     {
-        return $this->cache->remember(self::detailKey($id), 3 * self::DAY, fn () => Mapper::toOrgDetail($this->upstream->vbl('OrgDetailByGuid', ['issguid' => $id])));
+        return $this->details[$id] ??= $this->cache->remember(self::detailKey($id), 3 * self::DAY, fn () => Mapper::toOrgDetail($this->upstream->vbl('OrgDetailByGuid', ['issguid' => $id])));
     }
 
     /**
@@ -126,14 +127,14 @@ final class Queries
         $this->cache->forget(self::INDEX); // the next request sees the new details
     }
 
-    /** Whether a team id belongs to a known club's cached team list (fetched once per club, never for unknown clubs). */
-    public function hasTeam(string $teamId): bool
+    /** A team on a known club's roster, including teams that have no fixtures yet. */
+    public function listedTeam(string $teamId): ?array
     {
         $club = Mapper::clubOf($teamId);
         if ($club === null || $this->org($club) === null) {
-            return false;
+            return null;
         }
-        return in_array($teamId, array_column($this->orgDetail($club)['teams'], 'id'), true);
+        return array_find($this->orgDetail($club)['teams'], fn ($team) => $team['id'] === $teamId);
     }
 
     public function seriesList(): array
@@ -170,6 +171,29 @@ final class Queries
 
     public function teamGames(string $id): array
     {
+        $club = Mapper::clubOf($id);
+        if ($club === null || $this->org($club) === null) {
+            return [];
+        }
+
+        // VBL's roster can omit teams whose matches are still in the club programme.
+        // Reuse that programme across siblings and only send roster-verified ids to the team endpoint.
+        try {
+            $games = array_values(array_filter($this->clubGames($club),
+                fn ($g) => $g['home']['teamId'] === $id || $g['away']['teamId'] === $id));
+            if ($games) {
+                return $games;
+            }
+        } catch (UpstreamError $e) {
+            $clubScheduleError = $e;
+        }
+        if ($this->listedTeam($id) === null) {
+            if (isset($clubScheduleError)) {
+                throw $clubScheduleError;
+            }
+            return [];
+        }
+
         return $this->games("vbl/games/v2/team/$id", 'TeamMatchesByGuid', ['teamguid' => Mapper::guid($id)]);
     }
 
@@ -192,7 +216,7 @@ final class Queries
     }
 
     /** Address and, once geocoded, coordinates of a VBL venue. */
-    public function venue(string $id): ?array
+    public function venue(string $id, bool $geocode = true): ?array
     {
         $venue = $this->index()['venues'][$id] ?? null;
         if ($venue === null) {
@@ -200,7 +224,7 @@ final class Queries
         }
         $key = "geo/v1/$id";
         $hit = $this->cache->read($key);
-        if (!$hit && $venue['street'] !== '' && $this->geocoded < self::GEOCODES_PER_REQUEST) {
+        if ($geocode && !$hit && $venue['street'] !== '' && $this->geocoded < self::GEOCODES_PER_REQUEST) {
             $this->geocoded++;
             try {
                 $this->cache->remember($key, fn ($c) => $c ? 180 * self::DAY : 30 * self::DAY, fn () => $this->upstream->geocode($venue['street'], $venue['zip'], $venue['city']) ?? []);

@@ -22,6 +22,10 @@ createServer(async (req, res) => {
     }
     const label = url.pathname === "/wp-json/bpleagues/v1/proxy" ? url.searchParams.get("_path") + "?" + [...url.searchParams].filter(([k]) => k !== "_path").map(([k, v]) => `${k}=${v}`).join("&") : url.pathname;
     stats[label] = (stats[label] ?? 0) + 1;
+    if (url.pathname.startsWith("/vbl/") && url.search) {
+      const requestLabel = url.pathname + "?" + url.searchParams.toString();
+      stats[requestLabel] = (stats[requestLabel] ?? 0) + 1;
+    }
     if (url.pathname === "/competitions-awbb/") {
       res.writeHead(200, { "Content-Type": "text/html" });
       return res.end(`<script>var bplVars = {"rest_nonce":"${NONCE}"};</script>`);

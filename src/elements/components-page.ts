@@ -7,8 +7,8 @@ import { getParam, setParam, setTitle, visibleLimit } from "../router";
 import { defaultFavouriteSettings, t, type FavouriteSettings } from "../store";
 import { filteredTeamLink, teamResultList, teamUpcomingSchedule } from "../team-games";
 import {
-  awaitData, chips, clubHeading, clubRowLink, clubRowSubtitle, emptyState, favouriteSettingsControl, favouriteToggle,
-  gameCard, gameList, icons, kit, kitSwatches, linkedRow, logo, matchupStats, multiChips, offlineNote, rowWithAction,
+  addFavouritesLink, awaitData, chips, clubHeading, clubRowLink, clubRowSubtitle, emptyState, favouriteSettingsControl, favouriteToggle,
+  gameCard, gameList, icons, kit, kitSwatches, linkedRow, loadingProgress, logo, matchupStats, multiChips, offlineNote, rowWithAction,
   searchField, segmented, shareMatchButton, standingsView, viewSwitcher, weekNavigation,
 } from "../templates";
 import { AppElement } from "./base";
@@ -68,6 +68,9 @@ export class ComponentsPage extends AppElement {
     const exampleTeam = games[0].away;
     const demoName = this.demoFavouriteSettings.alias || runners.name;
     const seriesForms = new Map([[seriesId, Object.fromEntries(standings.map((row) => [row.teamId, row.form]))]]);
+    const formFixture = {
+      ...games[1], away: { ...games[1].away, team: "RBC Auderghem Saint-Julien Seniors A" },
+    };
     return html`<div class="page component-gallery">
       <header>
         <h1 class="page-title">${t("componentGallery")}</h1>
@@ -88,6 +91,7 @@ export class ComponentsPage extends AppElement {
 
       ${section("controls", t("componentControls"), html`
         ${searchField(query, t("searchClub"), (value) => setParam("q", value, { replace: true }))}
+        <div class="component-inline">${addFavouritesLink()} ${addFavouritesLink(true)}</div>
         <div class="fact-reference">
           <span>BW111037</span>
           <copy-button .value=${"BW111037"} .label=${t("copyGameNo")} .copiedLabel=${t("gameNoCopied")} .iconOnly=${true}></copy-button>
@@ -156,8 +160,7 @@ export class ComponentsPage extends AppElement {
         })}
       `)}
       ${section("recent-form", t("formRecent"), html`
-        ${gameList({ games: games.slice(1, 2), standings, focus,
-          order: "asc", empty: t("noUpcoming"), limit: 1, onMore: () => {} })}
+        ${gameList({ games: [formFixture], standings, focus, order: "asc", empty: t("noUpcoming") })}
       `)}
       ${section("compact-results", t("results"), html`
         ${teamResultList([games[0], games[2]], focus.teamId, today, games.length, () => {})}
@@ -182,6 +185,8 @@ export class ComponentsPage extends AppElement {
       ${section("states", t("componentStates"), html`
         ${offlineNote(Date.parse("2026-11-30T09:00:00Z"))}
         ${awaitData({ state: "loading" }, () => "")}
+        ${loadingProgress(t("preparingFavouriteSchedules"))}
+        ${loadingProgress(t("loadingFavouriteSchedules", { done: "2", total: "3" }), { done: 2, total: 3 })}
         ${emptyState(t("noClubs"))}
         ${awaitData({ state: "error", notFound: true, retry: () => {} }, () => "")}
         ${awaitData(

@@ -134,7 +134,7 @@ export interface TeamDetail {
   seasonId: number;
   team: Team;
   /** Series this team plays in this season (league first, then cups). */
-  series: { id: Id; name: string; shortName: string; games: number }[];
+  series: { id: Id; name: string; shortName: string; games: number; hasRanking?: boolean }[];
   games: Game[];
 }
 

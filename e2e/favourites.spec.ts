@@ -69,9 +69,20 @@ test.describe("favourites storage", () => {
     await page.goto("/");
 
     const add = page.getByRole("link", { name: "Ajouter des favoris" });
+    await expect(page.getByTestId("favourite-club")).toBeVisible();
+    await expect(page.getByTestId("game").first()).toBeVisible();
     await expect(add).toBeInViewport({ ratio: 1 });
-    if (isDesktop(info)) await add.hover();
+    expect((await add.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     await shot(page, info, "59-add-favourites-action", { fullPage: false });
+    if (isDesktop(info)) {
+      await add.hover();
+      await shot(page, info, "59d-hover-add-favourites", { fullPage: false });
+      await page.mouse.move(0, 0);
+      await add.press("Tab");
+      await page.keyboard.press("Shift+Tab");
+      await expect(add).toBeFocused();
+      await shot(page, info, "59e-focus-add-favourites", { fullPage: false });
+    }
     await add.click();
     await expect(page).toHaveURL("/clubs?add=favourites");
     const heading = page.getByRole("heading", { name: "Ajouter des favoris" });
@@ -99,6 +110,27 @@ test.describe("favourites storage", () => {
     await page.getByRole("link", { name: "Favoris", exact: true }).filter({ visible: true }).click();
     await expect(page.getByTestId("favourite-club")).toHaveCount(2);
     await expect(page.getByTestId("favourite-team")).toHaveAttribute("href", `/team/${TEAM}`);
+  });
+});
+
+test.describe("add favourites in Dutch", () => {
+  test.use({ fav: AUDERGHEM, locale: "nl-BE", colorScheme: "dark" });
+
+  test("the heading and labelled action fit on one row", async ({ page }, info) => {
+    await page.goto("/");
+    await expect(page.getByTestId("favourite-club")).toBeVisible();
+    await expect(page.getByTestId("game").first()).toBeVisible();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+    const heading = page.getByRole("heading", { name: "Favorieten", exact: true });
+    const add = page.getByRole("link", { name: "Favorieten toevoegen", exact: true });
+    await expect(heading).toBeInViewport({ ratio: 1 });
+    await expect(add).toBeInViewport({ ratio: 1 });
+    await page.evaluate(() => document.fonts.ready);
+    const headingBox = (await heading.boundingBox())!;
+    const addBox = (await add.boundingBox())!;
+    expect(addBox.x).toBeGreaterThan(headingBox.x + headingBox.width);
+    expect(addBox.y).toBeLessThan(headingBox.y + headingBox.height);
+    await shot(page, info, "59f-add-favourites-dutch-dark", { fullPage: false });
   });
 });
 
@@ -307,7 +339,7 @@ test.describe("weekly favourite games", () => {
     await expect(games.last()).toContainText("17:00");
     await expect(games.last().getByRole("img", { name: /^Forme récente/ })).toHaveCount(2);
     const form = games.last().getByRole("img", { name: /Forme récente · CRBB The Runners B/ });
-    await expect(form.locator(".form-mark")).toHaveText(isDesktop(info) ? ["V", "D", "D", "D", "D"] : ["D", "D", "D"]);
+    await expect(form.locator(".form-mark")).toHaveText(["V", "D", "D", "D", "D"]);
     await expect(matchup).toHaveCount(1);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(await page.evaluate(() => innerWidth));
     await shot(page, info, "60-favourites-current-week");
@@ -341,13 +373,29 @@ test.describe("weekly favourite games", () => {
 
     await page.goto("/?week=2026-12-28");
     await chooseLanguage(page, "NL");
-    const range = page.getByRole("group", { name: "Wedstrijdweek" }).getByRole("status");
+    const navigation = page.getByRole("group", { name: "Wedstrijdweek" });
+    const range = navigation.getByRole("status");
+    const currentWeek = navigation.getByRole("button", { name: "Toon de week van vandaag" });
     await expect(range).toHaveText(/2026.*2027/);
+    await expect(currentWeek).toBeInViewport({ ratio: 1 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(await page.evaluate(() => innerWidth));
     await shot(page, info, "63-favourites-new-year", { fullPage: false });
-    await page.getByRole("button", { name: "Terug naar deze week" }).press("Enter");
+    if (isDesktop(info)) {
+      await currentWeek.hover();
+      await shot(page, info, "63b-hover-show-current-week", { fullPage: false });
+      await page.getByRole("heading", { level: 1 }).hover();
+    }
+    await navigation.getByRole("button", { name: "Vorige week" }).press("Tab");
+    await expect(currentWeek).toBeFocused();
+    await shot(page, info, "63c-focus-show-current-week", { fullPage: false });
+    await page.keyboard.press("Enter");
     await expect(page).toHaveURL("/");
+    await expect(range).toHaveText(/30 nov.*6 dec.*2026/);
     await expect(range.locator(".week-range")).toBeFocused();
+    await page.goBack();
+    await expect(page).toHaveURL("/?week=2026-12-28");
+    await chooseLanguage(page, "EN");
+    await expect(page.getByRole("button", { name: "Show the current week" })).toBeInViewport({ ratio: 1 });
   });
 
   test("keeps games from available favourites visible while a failed schedule can be retried", async ({ page }) => {

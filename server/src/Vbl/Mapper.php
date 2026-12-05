@@ -41,6 +41,11 @@ final class Mapper
         return $orgs;
     }
 
+    public static function seriesOrganizationId(string $id): int
+    {
+        return (self::REGIONS[substr($id, 8, 4)] ?? self::VBL)[0];
+    }
+
     public static function id(mixed $guid): string
     {
         return str_replace(' ', '_', Awbb::str($guid));
@@ -141,6 +146,11 @@ final class Mapper
         return trim((string) preg_replace('/^[A-Z]\d{2}\s+/', '', $c));
     }
 
+    public static function seriesHasRanking(string $name): bool
+    {
+        return !preg_match('/finale|voorronde|toernooi|oefen|final four/i', $name);
+    }
+
     /**
      * Series metadata. Competitions are grouped like AWBB's ("Champ. Provincial
      * Seniors Liège"): seniors, youth per age group, cups and friendlies per organisation.
@@ -170,7 +180,7 @@ final class Mapper
             'order' => 0,
             'organizationId' => $orgId,
             'organization' => $org,
-            'hasRanking' => !preg_match('/finale|voorronde|toernooi|oefen|final four/i', $name),
+            'hasRanking' => self::seriesHasRanking($name),
         ];
     }
 
@@ -212,7 +222,8 @@ final class Mapper
         }
         // " 57- 47", " 20-  0  BFOR" (away forfeited)
         $result = preg_match('/^\s*(\d+)\s*-\s*(\d+)(?:\s+([AB])FOR)?/', Awbb::str($g['uitslag'] ?? null), $m) ? $m : null;
-        $played = ($g['gespeeld'] ?? '') === 'G' && $result !== null;
+        // V also carries published tournament results, including the wheelchair competition.
+        $played = $result !== null && in_array($g['gespeeld'] ?? '', ['G', 'V'], true);
         $forfeit = $played ? ($result[3] ?? '') : '';
         return [
             'id' => self::id($g['guid']),

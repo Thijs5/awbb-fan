@@ -267,7 +267,12 @@ test.describe("VBL privacy and validation", () => {
 
   test("made-up team ids of a known club never reach VBL", async ({ request }, info) => {
     test.skip(!process.env.FIXTURE_URL || !isDesktop(info), "needs the fixture server; runs once");
-    const calls = async () => ((await (await request.get(`${process.env.FIXTURE_URL}/__stats`)).json()) as Record<string, number>)["/vbl/TeamMatchesByGuid"] ?? 0;
+    const calls = async () => {
+      const stats = await (await request.get(`${process.env.FIXTURE_URL}/__stats`)).json() as Record<string, number>;
+      return Object.entries(stats)
+        .filter(([path]) => path.startsWith(`/vbl/TeamMatchesByGuid?teamguid=${ORLY}`))
+        .reduce((sum, [, count]) => sum + count, 0);
+    };
     expect((await request.get(`/api/teams/${ORLY_HSE_A}`)).ok()).toBeTruthy(); // real team: cached
     const before = await calls();
     for (const id of ["BVBL1049ZZFAKE1", "BVBL1049HSE__9", "BVBL1049hse__1"]) {

@@ -37,7 +37,11 @@ e-mail addresses and birth dates, and games carry referee names.
   calendar subscriptions keep working. VBL ids are VBL GUIDs (`BVBL…`, spaces
   in team GUIDs replaced by `_`; letters can be lower-case). Routes accept both
   forms through one pattern (`Router::ID`, `ID_PATTERN` in `shared/games.ts`).
-  A VBL team id only reaches VBL when the club's cached team list contains it.
+  VBL team pages reuse their known club's cached programme. This also covers
+  teams that appear in a match but are missing from the roster. A cold team
+  link may warm the club's shared schedule once. The separate team endpoint is
+  a fallback for roster-verified ids missing from the programme. A roster
+  team with no fixtures still has a team page.
   Flemish clubs that AWBB also lists keep that AWBB id as `awbbId`; favourites
   saved under it move to the VBL id.
 - **National competitions come from VBL.** In the current season, AWBB's
@@ -51,11 +55,14 @@ e-mail addresses and birth dates, and games carry referee names.
   coordinates. Unmatched AWBB games are still shown, so nothing disappears
   when matching fails. A result that occurs twice on one day in either source
   is not used. When rebuilding the links fails, the previous links stay in use.
+  Provincial games reuse the last saved links for shared venues and team kits.
 - **VBL has no competition list.** It is built from every club's detail,
   cached for days and fetched in small batches against a separate per-minute
   budget.
 - **Flemish venues** without AWBB coordinates are geocoded once with
   OpenStreetMap Nominatim (at most a few per request) and cached for months.
+  Club and team schedules use venue addresses and cached coordinates while
+  series and calendar requests can fill in missing coordinates.
 - VBL only serves the current season; earlier seasons come from AWBB only.
 
 ## Consequences

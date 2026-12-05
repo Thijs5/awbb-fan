@@ -2,8 +2,14 @@
 
 declare(strict_types=1);
 
+use AwbbFan\Awbb\Queries as AwbbQueries;
+use AwbbFan\Basketball\Catalog;
 use AwbbFan\Basketball\NationalLinks;
+use AwbbFan\Infrastructure\Cache;
+use AwbbFan\Infrastructure\Config;
+use AwbbFan\Infrastructure\Upstream;
 use AwbbFan\Vbl\Mapper;
+use AwbbFan\Vbl\Queries as VblQueries;
 
 /** A raw VBL game, including the referee names the mapper must drop. */
 function rawVblGame(array $over = []): array
@@ -64,6 +70,13 @@ return [
         same(null, $n['time']);
         same(null, Mapper::toGame(rawVblGame(['datumString' => ''])));
     },
+    'reads a published VBL tournament result marked V' => function () {
+        $g = Mapper::toGame(rawVblGame(['gespeeld' => 'V', 'uitslag' => ' 43- 42']));
+        same('played', $g['status']);
+        same([43, 42], [$g['home']['score'], $g['away']['score']]);
+        $unscored = Mapper::toGame(rawVblGame(['gespeeld' => 'V', 'uitslag' => '']));
+        same('scheduled', $unscored['status']);
+    },
     'keeps only teams, series and venue addresses of a club' => function () {
         $detail = Mapper::toOrgDetail([[
             'guid' => 'BVBL1049', 'naam' => 'Orly Hasselt', 'email' => 'secret@example.org',
@@ -103,6 +116,28 @@ return [
         ]);
         same(['W', 'L'], Mapper::formFromGames($games)['BVBL1226HSE__1']);
         same(['L', 'W'], Mapper::formFromGames($games)['BVBL1505HSE__1']);
+    },
+    'a provincial schedule does not build national links on a cold links cache' => function () {
+        $cache = new Cache(':memory:');
+        $upstream = new Upstream(new Config(upstreamBudgetPerMinute: 0, vblBudgetPerMinute: 0), $cache);
+        $awbb = new AwbbQueries($upstream, $cache);
+        $vbl = new VblQueries($upstream, $cache, $awbb->gamesTtl(...));
+        $catalog = new Catalog($awbb, $vbl, $cache);
+        $series = 'BVBL26279120LIHSE21A';
+        $game = Mapper::toGame(rawVblGame(['pouleGUID' => $series]));
+        $org = ['id' => 'BVBL1226', 'ref' => 1226, 'name' => 'Gent-Oost Eagles', 'city' => 'Gent', 'region' => 'Oost-Vlaanderen'];
+        $cache->write('vbl/orgs', [$org['id'] => $org], 60);
+        $cache->write('clubs/v2', [], 60);
+        $cache->write('seasons', [['id' => 75, 'current' => true]], 60);
+        $cache->write('series/75', [], 60);
+        $cache->write('vbl/index/v4', ['complete' => true, 'refreshing' => false, 'series' => [], 'venues' => []], 60);
+        $cache->write("vbl/games/v2/poule/$series", [$game], 60);
+
+        same($game['id'], $catalog->seriesGames($series)[0]['id']);
+        same(null, $cache->read('links/national/last'));
+
+        $cache->write('links/national/last', ['teams' => [], 'venues' => [$game['venue']['id'] => 123], 'games' => []], 60);
+        same(123, $catalog->seriesGames($series)[0]['venue']['id'], 'reuse a known national venue link');
     },
     'links national teams, games and venues by date and score' => function () {
         $vbl = Mapper::toGames([

@@ -176,20 +176,26 @@ final class Catalog
         return is_int($id) ? $this->useNational($this->awbb->seriesGames($id)) : $this->canonical($this->vbl->seriesGames($id));
     }
 
+    /** Whether to offer standings as a team page view, using only the fixture metadata. */
+    public function offersTeamStandings(int|string $id, string $seriesName): bool
+    {
+        return is_int($id) || VblMapper::seriesHasRanking($seriesName);
+    }
+
     public function standings(int|string $id, ?array $games = null): array
     {
         if (is_int($id)) {
             return $this->awbb->standings($id, $games);
         }
         $games ??= $this->seriesGames($id);
-        $links = $this->links();
+        $links = $this->linksForSeries([$id]);
         $orgs = $this->vbl->orgs();
-        return array_map(function (array $row) use ($links, $orgs, $games): array {
+        return array_map(function (array $row) use ($links, $orgs): array {
             $side = $this->canonicalSide(['teamId' => $row['teamId'], 'team' => $row['team'], 'teamFull' => $row['team'],
                 'clubId' => $row['clubId'], 'club' => '', 'logo' => null, 'jersey' => null, 'shorts' => null], $links, $orgs);
             // Form was computed on VBL ids; re-key it when the team got its AWBB id.
             return ['teamId' => $side['teamId'], 'team' => $side['team'], 'clubId' => $side['clubId'], 'logo' => $side['logo']] + $row;
-        }, $this->vbl->standings($id, $this->asVbl($games)));
+        }, $this->vbl->standings($id, $this->asVbl($games, $links)));
     }
 
     // ---------- games ----------
@@ -207,20 +213,45 @@ final class Catalog
         if (is_int($id)) {
             return $this->useNational($this->awbb->teamGames($id, $seasonId));
         }
-        // Only teams listed for a known club reach VBL: made-up ids cost no upstream calls.
-        return $this->isCurrent($seasonId) && $this->vbl->hasTeam($id) ? $this->canonical($this->vbl->teamGames($id)) : [];
+        $games = $this->isCurrent($seasonId) ? $this->vbl->teamGames($id) : [];
+        return $games ? $this->canonical($games) : [];
+    }
+
+    /** Metadata for a roster team without games, available only for VBL's current season. */
+    public function listedTeam(int|string $id, int $seasonId): ?array
+    {
+        if (is_int($id) || !$this->isCurrent($seasonId)) {
+            return null;
+        }
+        $team = $this->vbl->listedTeam($id);
+        if ($team === null) {
+            return null;
+        }
+        $clubId = VblMapper::clubOf($id);
+        $club = $clubId === null ? null : $this->club($clubId);
+        [$name, $full] = VblMapper::teamNames($team['name']);
+        return [
+            'id' => $id,
+            'name' => $name,
+            'full' => $full,
+            'clubId' => $club['id'] ?? null,
+            'club' => $club['name'] ?? VblMapper::clubName($team['name']),
+            'logo' => $club['logo'] ?? null,
+        ];
     }
 
     /** Adds street/zip/coordinates to each game's venue. Never fails the request. */
-    public function withVenues(array $games): array
+    public function withVenues(array $games, bool $geocode = true): array
     {
-        $games = $this->awbb->withVenues($games);
+        if (array_any($games, fn ($g) => is_numeric($g['venue']['id']))) {
+            $games = $this->awbb->withVenues($games);
+        }
         foreach ($games as &$g) {
             if (!is_string($g['venue']['id'])) {
                 continue;
             }
             try {
-                $v = $this->vbl->venue($g['venue']['id']);
+                $v = $this->vbl->venue($g['venue']['id'], $geocode);
             } catch (\Throwable) {
                 continue;
             }
@@ -244,6 +275,16 @@ final class Catalog
     }
 
     private const LAST_LINKS = 'links/national/last';
+    private const NO_LINKS = ['teams' => [], 'venues' => [], 'games' => []];
+
+    /** Provincial games can use already known venues and kits without waiting for national matches. */
+    private function linksForSeries(array $ids): array
+    {
+        if (array_any($ids, fn ($id) => VblMapper::seriesOrganizationId($id) === self::NATIONAL)) {
+            return $this->links();
+        }
+        return $this->links ?? $this->cache->read(self::LAST_LINKS)['value'] ?? self::NO_LINKS;
+    }
 
     private function loadLinks(): array
     {
@@ -269,7 +310,7 @@ final class Catalog
         } catch (\Throwable $e) {
             error_log('bbs: national links unavailable: ' . $e->getMessage());
             // Nothing cached under this key yet (new series set): the last links built are still mostly right.
-            return $this->cache->read(self::LAST_LINKS)['value'] ?? ['teams' => [], 'venues' => [], 'games' => []];
+            return $this->cache->read(self::LAST_LINKS)['value'] ?? self::NO_LINKS;
         }
     }
 
@@ -325,7 +366,10 @@ final class Catalog
     /** VBL games with AWBB ids for Walloon/Brussels teams, crests, kit colours and venues. */
     private function canonical(array $games): array
     {
-        $links = $this->links();
+        if (!$games) {
+            return [];
+        }
+        $links = $this->linksForSeries(array_unique(array_column($games, 'seriesId')));
         $orgs = $this->vbl->orgs();
         return array_map(fn ($g) => $this->canonicalGame($g, $links, $orgs), $games);
     }
@@ -361,9 +405,8 @@ final class Catalog
     }
 
     /** Standings are computed on VBL team ids. */
-    private function asVbl(array $games): array
+    private function asVbl(array $games, array $links): array
     {
-        $links = $this->links();
         $back = [];
         foreach ($links['teams'] as $vblId => $side) {
             $back[$side['teamId']] = $vblId;

@@ -67,13 +67,14 @@ export class TeamPage extends AppElement {
     const chosen = chosenCompetitions(competitions, getParam("series"));
     const { results, upcoming } = splitGames(chosen.length ? games.filter((g) => chosen.includes(g.seriesId)) : games, today);
     // The league (most games) carries the standings.
-    const main = series[0];
+    const main = series.find((item) => item.hasRanking !== false);
 
     const options: Option<View>[] = [];
     if (main) options.push({ value: "standings", label: t("standings") });
     options.push({ value: "upcoming", label: t("upcoming"), count: upcoming.length });
     options.push({ value: "results", label: t("results"), count: results.length });
-    const view = options.find((o) => o.value === getParam("view"))?.value ?? options[0].value;
+    const defaultView = main ? "standings" : !upcoming.length && results.length ? "results" : "upcoming";
+    const view = options.find((o) => o.value === getParam("view"))?.value ?? defaultView;
     const standings = view === "standings" && main ? this.seriesData.use(api.series(main.id)) : null;
     const limit = visibleLimit(PAGE);
     const more = () => setParam("limit", String(limit + PAGE));
@@ -101,15 +102,15 @@ export class TeamPage extends AppElement {
         favouriteToggle(isTeamFavourite(saved), () => toggleTeamFavourite(saved), "team"),
       )}
 
-      <nav class="series-links" aria-label=${t("seriesLabel")}>
+      ${series.length ? html`<nav class="series-links" aria-label=${t("seriesLabel")}>
         ${series.map((s) => html`<a class="chip chip-link" href=${appPath(`/series/${s.id}`)}>${s.name}</a>`)}
-      </nav>
+      </nav>` : nothing}
 
       ${segmented<View>("team-views", name, view, options, (v) => {
         if (v !== view) setParams({ view: v, limit: null });
       }, panel)}
 
-      <calendar-feed .path=${`/ics/team/${team.id}.ics`} .feedName=${fullName} .note=${t("calendarTextTeam", { team: name })}></calendar-feed>
+      ${games.length ? html`<calendar-feed .path=${`/ics/team/${team.id}.ics`} .feedName=${fullName} .note=${t("calendarTextTeam", { team: name })}></calendar-feed>` : nothing}
     `;
   }
 }

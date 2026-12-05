@@ -141,9 +141,15 @@ test.describe("favourite club", () => {
     await expect(first.getByRole("img", { name: /^Forme récente/ })).toHaveCount(1);
     await expect(first.locator(".team-fixture-when club-logo")).toHaveCount(0);
     const opponentForm = first.getByRole("img", { name: /^Forme récente · Atlas Brussels BB Academy/ });
-    await expect(opponentForm.locator(".form-mark")).toHaveCount(isDesktop(info) ? 5 : 3);
-    const [formBounds, chevronBounds] = await Promise.all([opponentForm.boundingBox(), chevron.boundingBox()]);
-    expect(formBounds!.y + formBounds!.height / 2).toBeCloseTo(chevronBounds!.y + chevronBounds!.height / 2, 0);
+    await expect(opponentForm.locator(".form-mark")).toHaveCount(5);
+    if (isDesktop(info)) {
+      const [formBounds, chevronBounds] = await Promise.all([opponentForm.boundingBox(), chevron.boundingBox()]);
+      expect(formBounds!.y + formBounds!.height / 2).toBeCloseTo(chevronBounds!.y + chevronBounds!.height / 2, 0);
+    } else {
+      const [formBounds, nameBounds] = await Promise.all([opponentForm.boundingBox(), first.locator(".team-game-details").boundingBox()]);
+      expect(formBounds!.x).toBe(nameBounds!.x);
+      expect(formBounds!.y).toBeGreaterThanOrEqual(nameBounds!.y + nameBounds!.height);
+    }
     await shot(page, info, "13-club-team-filter", { fullPage: false });
     if (!isDesktop(info)) {
       const expectVisibleRows = async (count: number) => {
